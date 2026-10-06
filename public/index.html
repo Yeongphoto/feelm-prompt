@@ -522,6 +522,7 @@ async function startPrompter() {
         const win = window.open("", `VI_MONITOR_${mon.id}`, winFeatures);
         
         if (win) {
+            win.prompterScreen = target;
             childWindows.push(win);
             win.document.write(`
 <html>
@@ -560,7 +561,7 @@ async function startPrompter() {
         <div id="tele">${safeContent}</div>
     </div>
     </div>
-    <button id="fullscreen-button" type="button">전체화면</button>
+    <button id="fullscreen-button" type="button">전체화면 (모든 창)</button>
     <script>
         const stage = document.getElementById("stage");
         function fitStage() {
@@ -585,8 +586,14 @@ async function startPrompter() {
             if (window.opener) window.opener.postMessage({ cmd: 'closeAll' }, "*");
         });
         document.getElementById("fullscreen-button").addEventListener("click", async () => {
-            try { await document.documentElement.requestFullscreen(); }
-            catch (error) { alert("전체화면 전환이 차단되었습니다. 브라우저 권한을 확인하세요."); }
+            if (window.opener && window.opener.requestPrompterFullscreen) {
+                const results = await window.opener.requestPrompterFullscreen();
+                const failed = results.filter(result => result.status === 'rejected').length;
+                if (failed) alert(failed + "개 창의 전체화면 요청이 Chrome에서 차단되었습니다. 해당 창의 전체화면 버튼을 직접 눌러주세요.");
+            } else {
+                try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); }
+                catch (error) { alert("전체화면 전환이 차단되었습니다. 브라우저 권한을 확인하세요."); }
+            }
         });
         document.addEventListener("fullscreenchange", () => {
             if (document.fullscreenElement) document.getElementById("fullscreen-button").hidden = true;
@@ -687,6 +694,22 @@ async function startPrompter() {
     if (isBlocked) {
         alert("브라우저가 팝업을 차단했습니다. 이 사이트의 팝업을 허용한 뒤 START를 다시 누르세요.");
     }
+}
+
+function requestPrompterFullscreen() {
+    childWindows = childWindows.filter(win => !win.closed);
+    // Make every request synchronously within the original button click.
+    const requests = childWindows.map(win => {
+        if (win.document.fullscreenElement || win.fullScreen) return Promise.resolve();
+        try {
+            const options = { navigationUI: 'hide' };
+            if (win.prompterScreen) options.screen = win.prompterScreen;
+            return win.document.documentElement.requestFullscreen(options);
+        } catch (error) {
+            return Promise.reject(error);
+        }
+    });
+    return Promise.allSettled(requests);
 }
 
 function broadcastCommand(cmd, val = null) {
