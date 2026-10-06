@@ -13,10 +13,18 @@ async function run({ app, editor, prompts, screen, output }) {
     const report = { ok: false, displays: screen.getAllDisplays().length };
     try {
         const count = Math.min(2, report.displays);
-        await editor.webContents.executeJavaScript(`
+        await editor.webContents.executeJavaScript(`(() => {
+            const input = document.getElementById('scriptInput');
+            input.innerHTML = '<div>' + 'Wrapping text changes between editor and output. '.repeat(35) + '</div><div><b id="caret-target">Cursor target</b><br>Next line</div>';
+            input.focus();
+            const target = document.getElementById('caret-target').firstChild;
+            window.getSelection().setBaseAndExtent(target, 4, target, 4);
+            updateEditorRatio();
+            document.getElementById('m2Y').checked = true;
+            document.getElementById('m2X').checked = true;
             document.getElementById('useMon2').checked = ${count === 2};
             startPrompter();
-        `);
+        })()`);
         await waitFor(() => prompts.size === count);
         await waitFor(async () => {
             const ready = await Promise.all([...prompts.keys()].map(win =>
@@ -31,6 +39,15 @@ async function run({ app, editor, prompts, screen, output }) {
             return prompts.size === count && bounds.x === target.x && bounds.y === target.y
                 && bounds.width === target.width && bounds.height === target.height;
         }));
+        const caretDistance = win => win.webContents.executeJavaScript(`(() => {
+            const range = document.createRange();
+            const node = document.getElementById('caret-target').firstChild;
+            range.setStart(node, 4); range.setEnd(node, 5);
+            const rect = range.getBoundingClientRect();
+            return Math.abs((rect.top + rect.bottom) / 2 - innerHeight / 2);
+        })()`);
+        await waitFor(async () => (await Promise.all([...prompts.keys()].map(caretDistance))).every(distance => distance < 1));
+        report.initialCaretCentered = true;
         report.windows = await Promise.all([...prompts.keys()].map(async win => {
             assert.equal(win.isAlwaysOnTop(), true);
             assert.equal(win.isResizable(), false);
@@ -62,6 +79,35 @@ async function run({ app, editor, prompts, screen, output }) {
         await waitFor(async () => (await Promise.all([...prompts.keys()].map(win =>
             win.webContents.executeJavaScript('!playing')))).every(Boolean));
         report.playbackControls = true;
+        await editor.webContents.executeJavaScript(`(() => {
+            const input = document.getElementById('scriptInput');
+            input.focus();
+            const target = input.firstChild.firstChild;
+            window.getSelection().setBaseAndExtent(target, 500, target, 500);
+            updateEditorRatio();
+        })()`);
+        await waitFor(async () => (await Promise.all([...prompts.keys()].map(win =>
+            win.webContents.executeJavaScript(`(() => {
+                const range = document.createRange();
+                const node = document.getElementById('tele').firstChild.firstChild;
+                range.setStart(node, 500); range.setEnd(node, 501);
+                const rect = range.getBoundingClientRect();
+                return Math.abs((rect.top + rect.bottom) / 2 - innerHeight / 2) < 1;
+            })()`)))).every(Boolean));
+        report.caretCenteredAfterMove = true;
+        await first.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
+        await waitFor(async () => await first.webContents.executeJavaScript('playing'));
+        await editor.webContents.executeJavaScript(`(() => {
+            const target = document.getElementById('caret-target').firstChild;
+            window.getSelection().setBaseAndExtent(target, 4, target, 4);
+            updateEditorRatio();
+        })()`);
+        await waitFor(async () => (await Promise.all([...prompts.keys()].map(caretDistance))).every(distance => distance < 30));
+        assert.equal(await first.webContents.executeJavaScript('playing'), true);
+        await first.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
+        await waitFor(async () => (await Promise.all([...prompts.keys()].map(win => win.webContents.executeJavaScript('!playing')))).every(Boolean));
+        report.caretSeekWhilePlaying = true;
+
         const before = await first.webContents.executeJavaScript('pos');
         await first.webContents.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowUp'}))");
         await waitFor(async () => (await first.webContents.executeJavaScript('pos')) > before);

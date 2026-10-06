@@ -331,6 +331,7 @@ const playbackState = { playing: false, speed: 2 };
 let savedSelection = null;
 let currentAlign = 'left';
 let currentEditorRatio = 0;
+let currentCaret = null;
 
 function updatePlaybackController() {
     const count = childWindows.filter(win => !win.closed).length;
@@ -409,26 +410,26 @@ function updateEditorStyle() {
 }
 
 function updateEditorRatio() {
-    const wrapper = document.querySelector('.editor-scroll-wrapper');
     const input = document.getElementById('scriptInput');
-    if (document.activeElement === input) {
-        const sel = window.getSelection();
-        if (sel.rangeCount > 0) {
-            const rects = sel.getRangeAt(0).getClientRects();
-            if (rects.length > 0) {
-                const caretY = rects[0].top - wrapper.getBoundingClientRect().top + wrapper.scrollTop;
-                currentEditorRatio = caretY / wrapper.scrollHeight;
-            } else {
-                currentEditorRatio = wrapper.scrollTop / wrapper.scrollHeight;
-            }
-        }
+    const sel = window.getSelection();
+    if (!sel.focusNode || !input.contains(sel.focusNode)) return;
+    const path = [];
+    let node = sel.focusNode;
+    while (node !== input) {
+        path.unshift(Array.prototype.indexOf.call(node.parentNode.childNodes, node));
+        node = node.parentNode;
     }
-    broadcastCommand('syncPrompterScroll', { ratio: currentEditorRatio });
+    currentCaret = { path, offset: sel.focusOffset };
+    broadcastCommand('syncCaret', { caret: currentCaret, html: input.innerHTML });
 }
 
 const resizeObserver = new ResizeObserver(() => updateEditorStyle());
 resizeObserver.observe(document.getElementById('editor-container'));
 updateEditorStyle();
+document.addEventListener('selectionchange', () => {
+    if (document.activeElement === document.getElementById('scriptInput')) updateEditorRatio();
+});
+document.getElementById('scriptInput').addEventListener('input', updateEditorRatio);
 
 document.getElementById('scriptInput').addEventListener('keyup', () => { 
     saveSelection(); 
@@ -477,6 +478,7 @@ function closePrompters() {
 }
 
 async function startPrompter() {
+    updateEditorRatio();
     const config = [
         { use: document.getElementById('useMon1').checked, id: 1, mx: document.getElementById('m1X').checked, my: document.getElementById('m1Y').checked },
         { use: document.getElementById('useMon2').checked, id: 2, mx: document.getElementById('m2X').checked, my: document.getElementById('m2Y').checked }
@@ -496,6 +498,7 @@ async function startPrompter() {
     const safeContent = rawContent.replace(/`/g, '\\`').replace(/\$/g, '\\$').replace(/<\/script>/gi, '<\\/script>');
     
     const startRatio = currentEditorRatio;
+    const startCaret = JSON.stringify(currentCaret);
 
     const enabled = config.filter(mon => mon.use);
     if (enabled.length === 0) {
@@ -640,6 +643,40 @@ async function startPrompter() {
 
         let speed = ${playbackState.speed}; let playing = false; let pos = 0;
         const el = document.getElementById("tele");
+        let caretAnchor = ${startCaret};
+        function alignCaret(caret) {
+            if (!caret) return;
+            let node = el;
+            for (const index of caret.path) {
+                node = node.childNodes[index];
+                if (!node) return;
+            }
+            const range = document.createRange();
+            const length = node.nodeType === Node.TEXT_NODE ? node.length : node.childNodes.length;
+            const offset = Math.min(caret.offset, length);
+            range.setStart(node, offset);
+            range.collapse(true);
+            if (node.nodeType === Node.TEXT_NODE && length) {
+                range.setStart(node, Math.min(offset, length - 1));
+                range.setEnd(node, Math.min(offset + 1, length));
+            }
+            let rect = range.getClientRects()[0];
+            if (!rect || !rect.height) {
+                const adjacent = node.childNodes && (node.childNodes[offset] || node.childNodes[offset - 1]);
+                if (adjacent) {
+                    range.selectNode(adjacent);
+                    rect = range.getClientRects()[0];
+                }
+            }
+            if (!rect || !rect.height) return;
+            const scale = stage.getBoundingClientRect().width / 1920;
+            const bounds = el.getBoundingClientRect();
+            const center = (rect.top + rect.bottom) / 2;
+            const contentY = ${mon.my} ? (bounds.bottom - center) / scale : (center - bounds.top) / scale;
+            pos = 540 - contentY;
+            el.style.top = pos + 'px';
+            caretAnchor = caret;
+        }
         function renderPlaybackController() {
             const status = document.getElementById('playbackStatus');
             status.textContent = playing ? '● 재생 중' : '● 정지';
@@ -657,7 +694,8 @@ async function startPrompter() {
 
         
         requestAnimationFrame(() => {
-            if (${startRatio} > 0) {
+            if (caretAnchor) alignCaret(caretAnchor);
+            else if (${startRatio} > 0) {
                 pos = -(el.offsetHeight * ${startRatio});
                 el.style.top = pos + "px";
             }
@@ -694,6 +732,11 @@ async function startPrompter() {
                 el.style.lineHeight = val.lh;
                 el.style.width = (100 - (val.margin * 2)) + "%";
                 el.style.left = val.margin + "%";
+                if (!playing) alignCaret(caretAnchor);
+            }
+            if(cmd === 'syncCaret' && val) {
+                if (el.innerHTML !== val.html) el.innerHTML = val.html;
+                alignCaret(val.caret);
             }
             
             if(cmd === 'syncPrompterScroll' && val) {

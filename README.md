@@ -1,5 +1,7 @@
 # INVIDE Teleprompter
 
+편집기에서 커서를 놓으면 해당 텍스트가 두 출력창의 중앙 가이드선에 정렬됩니다. 글자 크기, 줄바꿈, 반전 설정에 관계없이 텍스트 위치를 기준으로 맞추며, 재생 중에 커서를 이동하면 해당 위치부터 재생을 이어갑니다.
+
 This repository contains the editable, single-file **1.5** teleprompter, its Windows Electron app, and the configuration for the existing Firebase Hosting project.
 
 ## Files
