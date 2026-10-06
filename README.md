@@ -36,3 +36,9 @@ npm run deploy
 ```
 
 For a temporary preview channel, run `npm run preview`. Hosting only deploys `public/`; no build step is required. Check the project ID in `.firebaserc` before deploying if your account has access to multiple projects.
+
+## Multi-screen prompt windows
+
+Open the editor in current Chrome or Edge. Select MONITOR 1 and/or 2, then press START. Allow the site's **window management** permission and popups if prompted. The app assigns MONITOR 1 to an external screen first, then MONITOR 2 to the next screen; the editor's screen is used last. Each prompt window asks to open fullscreen on its assigned display. If the browser does not enter fullscreen automatically, click **전체화면** in that prompt window.
+
+Both prompt windows use the same 1920×1080 content canvas. It scales uniformly to fit each display, leaving black margins when aspect ratios differ, so text wraps in the same places. Press Escape in a prompt window to close the prompt session; leaving Fullscreen API mode also closes the other prompt window. Browser handling of Escape in a fullscreen popup can vary, so check this on the actual camera displays before a shoot. If the browser lacks the Window Management API, automatic placement on extended displays is unavailable.

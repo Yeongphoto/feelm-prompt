@@ -327,6 +327,7 @@
 document.addEventListener('contextmenu', event => event.preventDefault());
 
 let childWindows = [];
+let closingPrompters = false;
 let savedSelection = null;
 let currentAlign = 'left';
 let currentEditorRatio = 0;
@@ -451,7 +452,16 @@ function loadScript(event) {
     reader.readAsText(file);
 }
 
-function startPrompter() {
+function closePrompters() {
+    if (closingPrompters) return;
+    closingPrompters = true;
+    const windows = childWindows;
+    childWindows = [];
+    windows.forEach(win => { if (!win.closed) win.close(); });
+    closingPrompters = false;
+}
+
+async function startPrompter() {
     const config = [
         { use: document.getElementById('useMon1').checked, id: 1, mx: document.getElementById('m1X').checked, my: document.getElementById('m1Y').checked },
         { use: document.getElementById('useMon2').checked, id: 2, mx: document.getElementById('m2X').checked, my: document.getElementById('m2Y').checked }
@@ -472,20 +482,46 @@ function startPrompter() {
     
     const startRatio = currentEditorRatio;
 
-    let openedCount = 0;
+    const enabled = config.filter(mon => mon.use);
+    if (enabled.length === 0) {
+        alert("활성화된 모니터가 없습니다.");
+        return;
+    }
+
+    // The editor's screen is assigned last so MONITOR 1 goes to the camera display.
+    let screens = [];
+    if (window.getScreenDetails) {
+        try {
+            const details = await window.getScreenDetails();
+            screens = [...details.screens].filter(item => item !== details.currentScreen);
+            screens.sort((a, b) => a.left - b.left || a.top - b.top);
+            screens.push(details.currentScreen);
+        } catch (error) {
+            alert("화면 배치 권한이 없어 자동 배치할 수 없습니다. 브라우저에서 화면 관리 권한을 허용한 뒤 START를 다시 누르세요.");
+            return;
+        }
+    } else if (screen.isExtended || enabled.length > 1) {
+        alert("이 브라우저는 다중 화면 자동 배치를 지원하지 않습니다. 최신 Chrome 또는 Edge에서 열어주세요.");
+        return;
+    }
+    if (screens.length > 0 && enabled.length > screens.length) {
+        alert("활성화한 프롬프터 수보다 연결된 화면 수가 적습니다.");
+        return;
+    }
+
+    closePrompters();
     let isBlocked = false;
+    enabled.forEach((mon, index) => {
+        const target = screens[index];
+        const winW = target ? target.availWidth : (screen.availWidth || 1920);
+        const winH = target ? target.availHeight : (screen.availHeight || 1080);
+        const left = target ? target.availLeft : 0;
+        const top = target ? target.availTop : 0;
+        const winFeatures = `popup=yes,fullscreen=yes,width=${winW},height=${winH},left=${left},top=${top},location=no,toolbar=no,menubar=no,status=no`;
 
-    config.forEach(mon => {
-        if (!mon.use) return;
-
-        const winW = screen.availWidth || 1920;
-        const winH = screen.availHeight || 1080;
-        const winFeatures = `width=${winW},height=${winH},left=0,top=0,location=no,toolbar=no,menubar=no,status=no`;
-        
         const win = window.open("", `VI_MONITOR_${mon.id}`, winFeatures);
         
         if (win) {
-            openedCount++;
             childWindows.push(win);
             win.document.write(`
 <html>
@@ -493,14 +529,15 @@ function startPrompter() {
     <title>VI MONITOR ${mon.id}</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:sans-serif; }
+        #stage { position:absolute; width:1920px; height:1080px; overflow:hidden; transform-origin:top left; }
         .flip-container {
-            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            position: absolute; top: 0; left: 0; width: 1920px; height: 1080px;
             transform: scaleX(${mon.mx ? -1 : 1}) scaleY(${mon.my ? -1 : 1});
         }
         #tele {
             position:absolute; width:${100 - (margin * 2)}%; left:${margin}%;
             font-size:${size}px; line-height:${lh}; text-align:${align};
-            word-break:keep-all; white-space:normal; padding-top:50vh; padding-bottom:100vh;
+            word-break:keep-all; white-space:normal; padding-top:540px; padding-bottom:1080px;
             top: 0;
         }
         #tele * {
@@ -512,17 +549,50 @@ function startPrompter() {
         #tele [style*="background-color"] {
             box-shadow: inset 0 0.1em 0 0 black, inset 0 -0.1em 0 0 black !important;
         }
-        #guide { position:fixed; top:50%; left:0; width:100%; height:2px; background:rgba(0,229,255,0.4); z-index:100; pointer-events:none; }
+        #guide { position:absolute; top:540px; left:0; width:100%; height:2px; background:rgba(0,229,255,0.4); z-index:100; pointer-events:none; }
+        #fullscreen-button { position:fixed; top:12px; right:12px; z-index:101; padding:8px 12px; background:#222; color:white; border:1px solid #666; cursor:pointer; }
     </style>
 </head>
 <body oncontextmenu="return false">
+    <div id="stage">
     <div class="flip-container">
         <div id="guide"></div>
         <div id="tele">${safeContent}</div>
     </div>
+    </div>
+    <button id="fullscreen-button" type="button">전체화면</button>
     <script>
-        window.moveTo(0, 0);
-        window.resizeTo(screen.availWidth, screen.availHeight);
+        const stage = document.getElementById("stage");
+        function fitStage() {
+            const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+            stage.style.left = (innerWidth - 1920 * scale) / 2 + "px";
+            stage.style.top = (innerHeight - 1080 * scale) / 2 + "px";
+            stage.style.transform = "scale(" + scale + ")";
+        }
+        addEventListener("resize", fitStage);
+        fitStage();
+        let wasWindowFullscreen = !!window.fullScreen;
+        addEventListener("resize", () => {
+            if (wasWindowFullscreen && !window.fullScreen) requestCloseAll();
+            wasWindowFullscreen = !!window.fullScreen;
+        });
+
+        function requestCloseAll() {
+            if (window.opener) window.opener.postMessage({ cmd: 'closeAll' }, "*");
+            window.close();
+        }
+        addEventListener("beforeunload", () => {
+            if (window.opener) window.opener.postMessage({ cmd: 'closeAll' }, "*");
+        });
+        document.getElementById("fullscreen-button").addEventListener("click", async () => {
+            try { await document.documentElement.requestFullscreen(); }
+            catch (error) { alert("전체화면 전환이 차단되었습니다. 브라우저 권한을 확인하세요."); }
+        });
+        document.addEventListener("fullscreenchange", () => {
+            if (document.fullscreenElement) document.getElementById("fullscreen-button").hidden = true;
+            else requestCloseAll();
+        });
+        if (window.fullScreen) document.getElementById("fullscreen-button").hidden = true;
 
         let speed = 2; let playing = false; let pos = 0;
         const el = document.getElementById("tele");
@@ -592,6 +662,7 @@ function startPrompter() {
         });
 
         window.addEventListener("keydown", function(e) {
+            if (e.key === "Escape") { e.preventDefault(); requestCloseAll(); return; }
             let cmd = null;
             if (e.code === "Space") { e.preventDefault(); cmd = 'toggle'; }
             else if (e.key === "ArrowRight") { e.preventDefault(); cmd = 'speedUp'; }
@@ -614,9 +685,7 @@ function startPrompter() {
     });
 
     if (isBlocked) {
-        alert("⚠️ 브라우저가 다중 창 열기를 차단했습니다.\\n[해결방법] 모니터를 하나씩만 체크한 후 순서대로 오픈해주세요.");
-    } else if (openedCount === 0) {
-        alert("활성화된 모니터가 없습니다.");
+        alert("브라우저가 팝업을 차단했습니다. 이 사이트의 팝업을 허용한 뒤 START를 다시 누르세요.");
     }
 }
 
@@ -647,7 +716,11 @@ document.addEventListener("keydown", (e) => {
 });
 
 window.addEventListener("message", (e) => {
-    if (e.data && e.data.cmd) {
+    if (childWindows.includes(e.source) && e.data && e.data.cmd) {
+        if (e.data.cmd === 'closeAll') {
+            closePrompters();
+            return;
+        }
         if (e.data.cmd === 'syncScroll') {
             const wrapper = document.querySelector('.editor-scroll-wrapper');
             const input = document.getElementById('scriptInput');
