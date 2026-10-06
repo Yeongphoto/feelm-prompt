@@ -1,14 +1,52 @@
 {
   "name": "invide-teleprompter-hosting",
   "private": true,
-  "version": "1.46.0",
+  "version": "1.5.0",
   "description": "INVIDE Teleprompter Firebase Hosting site",
+  "main": "desktop/main.cjs",
+  "author": "INVIDE",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "firebase emulators:start --only hosting",
+    "predesktop": "install-electron",
+    "desktop": "electron .",
+    "predesktop:check": "install-electron",
+    "desktop:check": "node desktop/check.cjs",
+    "build:desktop": "electron-builder --win --x64",
     "deploy": "firebase deploy --only hosting",
     "preview": "firebase hosting:channel:deploy preview"
   },
+  "build": {
+    "appId": "com.invide.teleprompter",
+    "productName": "INVIDE Teleprompter",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop/**/*.cjs",
+      "public/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "signAndEditExecutable": false,
+      "artifactName": "INVIDE-Teleprompter-${version}-${arch}-Portable.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "INVIDE-Teleprompter-${version}-${arch}-Setup.exe"
+    }
+  },
   "devDependencies": {
+    "electron": "^44.5.1",
+    "electron-builder": "^26.15.3",
     "firebase-tools": "^14.0.0"
   }
 }

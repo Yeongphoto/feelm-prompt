@@ -1,6 +1,6 @@
 # INVIDE Teleprompter
 
-This repository contains the editable, single-file **1.46** teleprompter and the configuration for the existing Firebase Hosting project.
+This repository contains the editable, single-file **1.5** teleprompter, its Windows Electron app, and the configuration for the existing Firebase Hosting project.
 
 ## Files
 
@@ -9,7 +9,7 @@ This repository contains the editable, single-file **1.46** teleprompter and the
 - `firebase.json` serves the `public` directory.
 - `.firebaserc` selects the existing `invide-teleprompter` Firebase project.
 
-The old Hosting folder's `script_obfuscated.js` was generated from the readable 1.46 source and is not needed here. The Electron installer files in `D:\Coding\teleprompter\bin` are a separate build and are not included in this Hosting repository.
+The old Hosting folder's `script_obfuscated.js` was generated from the readable 1.46 source and is not needed here. `desktop/` contains the Electron app shell; it loads the same `public/index.html`. Legacy installer files from `D:\Coding\teleprompter\bin` are not included.
 
 ## Work locally
 
@@ -44,3 +44,28 @@ Open the editor in current Chrome or Edge. Select MONITOR 1 and/or 2, then press
 Both prompt windows use the same 1920×1080 content canvas. It scales uniformly to fit each display, leaving black margins when aspect ratios differ, so text wraps in the same places. Press Escape in a prompt window to close the prompt session; leaving Fullscreen API mode also closes the other prompt window. Browser handling of Escape in a fullscreen popup can vary, so check this on the actual camera displays before a shoot. If the browser lacks the Window Management API, automatic placement on extended displays is unavailable.
 
 The **전체화면 (모든 창)** button requests fullscreen for all open prompt windows on their assigned screens. Chrome may reject fullscreen in a window that did not receive the click; if this happens, the app reports the blocked requests and that window's button remains available for a direct click.
+
+## Windows 앱과 웹 동시 개발
+
+`public/index.html` 한 파일을 수정하면 Firebase 웹과 Electron 앱에 같은 편집·재생 기능이 반영됩니다. Node.js 22.12 이상을 사용하세요.
+
+```powershell
+npm install
+npm run dev             # Firebase 웹 로컬 검증
+npm run desktop         # Electron 앱 실행 (첫 실행 시 바이너리 다운로드)
+npm run desktop:check   # 실제 창 생성·크기·동시 종료 검사 (테스트 창이 잠깐 표시됨)
+npm run build:desktop   # Windows x64 설치 파일 및 Portable ZIP 생성
+```
+
+앱에서는 화면 관리·팝업·전체화면 권한 요청 없이 START로 출력 창을 만듭니다. 출력은 모니터 전체 영역에 테두리 없는 고정 창으로 표시되고, 제목 표시줄·최대화 버튼이 없으며 이동·크기 변경이 차단됩니다. ESC 또는 출력 창 하나를 닫으면 출력 창들이 함께 닫히고 편집창은 유지됩니다.
+
+MONITOR 1은 편집창이 있는 화면 외의 첫 화면, MONITOR 2는 다음 화면에 배치됩니다. 편집 화면은 마지막에 사용합니다. 노트북과 외부 화면 하나가 연결되어 있고 노트북에서 편집을 계속하려면 MONITOR 1만 켜세요. 두 외부 모니터를 연결하면 MONITOR 1과 2를 모두 켤 수 있습니다.
+
+빌드 결과는 `release/`에 생성됩니다.
+
+- `INVIDE-Teleprompter-1.5.0-x64-Setup.exe`: Windows 설치 프로그램
+- `INVIDE-Teleprompter-1.5.0-x64-Portable.zip`: 압축을 풀고 `INVIDE Teleprompter.exe`를 실행하는 설치 없는 프로그램
+
+앱에는 HTML이 포함되어 인터넷 없이 실행할 수 있습니다. 웹 업데이트는 `npm run deploy`, 앱 업데이트는 다시 빌드한 실행 파일 배포로 반영합니다. 웹 주소를 Chrome에서 열면 Chrome의 권한 조건이 그대로 적용됩니다. 실행 파일은 현재 코드 서명 인증서 없이 빌드합니다.
+
+1.5에서는 편집창 맨 위의 컨트롤러에 현재 재생/정지 상태, 속도, 출력 창 수가 표시됩니다. 재생 버튼과 Space는 두 출력 창을 함께 제어하고 ←/→는 속도를 0.5씩 조절합니다. ↑는 프롬프트 내용을 아래로 한 줄, ↓는 위로 한 줄 이동합니다. 편집 영역에서 방향키는 일반적인 커서 이동으로 작동합니다.

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.46</title>
+<title>INVIDE TELEPROMPT 1.5</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -49,6 +49,17 @@
     /* 타이틀 네온 글로우 효과 */
     h1 { margin: 0; font-size: 22px; color: var(--accent-color); text-shadow: 0 2px 10px rgba(0, 229, 255, 0.2); }
     .ver { font-size: 12px; color: var(--text-dim); }
+    .playback-controller {
+        display:flex; flex-wrap:wrap; align-items:center; gap:12px;
+        padding:12px 16px; border-radius:12px; background:var(--card-bg);
+        border:1px solid var(--border-color); flex-shrink:0;
+    }
+    .playback-controller button { padding:8px 14px; font-size:13px; }
+    .playback-controller button:disabled { opacity:0.35; cursor:default; }
+    .playback-status { min-width:72px; font-size:13px; color:var(--text-dim); }
+    .playback-status[data-playing="true"] { color:var(--accent-color); }
+    .speed-readout { color:var(--accent-color); font-family:monospace; font-size:16px; }
+    .output-count { font-size:12px; color:var(--text-dim); margin-left:auto; }
 
     /* 글래스모피즘(유리 질감) 카드 효과 */
     .editor-card {
@@ -222,8 +233,20 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.46</span>
+        <span class="ver">Editor Ver 1.5</span>
     </header>
+
+    <div class="playback-controller" aria-label="재생 컨트롤러">
+        <span id="playbackStatus" class="playback-status" role="status" aria-live="polite">● 대기</span>
+        <button id="playbackToggle" class="tool-btn" onclick="broadcastCommand('toggle')" disabled>▶ 재생</button>
+        <button class="tool-btn" onclick="broadcastCommand('speedDown')" title="왼쪽 방향키">− 느리게</button>
+        <span>속도 <strong id="playbackSpeed" class="speed-readout">2.0</strong></span>
+        <button class="tool-btn" onclick="broadcastCommand('speedUp')" title="오른쪽 방향키">＋ 빠르게</button>
+        <button id="lineUp" class="tool-btn" onclick="broadcastCommand('stepDown')" title="내용을 아래로 한 줄 이동" disabled>↑ 한 줄</button>
+        <button id="lineDown" class="tool-btn" onclick="broadcastCommand('stepUp')" title="내용을 위로 한 줄 이동" disabled>↓ 한 줄</button>
+        <span id="outputCount" class="output-count">출력 창 없음</span>
+        <button id="closeOutputs" class="tool-btn" onclick="closePrompters()" disabled>출력 닫기</button>
+    </div>
 
     <div class="editor-card">
         <div class="toolbar">
@@ -328,9 +351,32 @@ document.addEventListener('contextmenu', event => event.preventDefault());
 
 let childWindows = [];
 let closingPrompters = false;
+const playbackState = { playing: false, speed: 2 };
 let savedSelection = null;
 let currentAlign = 'left';
 let currentEditorRatio = 0;
+
+function updatePlaybackController() {
+    const count = childWindows.filter(win => !win.closed).length;
+    if (!count) playbackState.playing = false;
+    const status = document.getElementById('playbackStatus');
+    status.textContent = count ? (playbackState.playing ? '● 재생 중' : '● 정지') : '● 대기';
+    status.dataset.playing = String(playbackState.playing);
+    document.getElementById('playbackToggle').textContent = playbackState.playing ? 'Ⅱ 정지' : '▶ 재생';
+    document.getElementById('playbackSpeed').textContent = playbackState.speed.toFixed(1);
+    document.getElementById('outputCount').textContent = count ? '출력 ' + count + '개' : '출력 창 없음';
+    ['playbackToggle', 'lineUp', 'lineDown', 'closeOutputs'].forEach(id => {
+        document.getElementById(id).disabled = count === 0;
+    });
+}
+updatePlaybackController();
+setInterval(() => {
+    const active = childWindows.filter(win => !win.closed);
+    if (active.length !== childWindows.length) {
+        childWindows = active;
+        updatePlaybackController();
+    }
+}, 300);
 
 function setAlign(align) {
     currentAlign = align;
@@ -459,6 +505,7 @@ function closePrompters() {
     childWindows = [];
     windows.forEach(win => { if (!win.closed) win.close(); });
     closingPrompters = false;
+    updatePlaybackController();
 }
 
 async function startPrompter() {
@@ -490,7 +537,9 @@ async function startPrompter() {
 
     // The editor's screen is assigned last so MONITOR 1 goes to the camera display.
     let screens = [];
-    if (window.getScreenDetails) {
+    if (window.teleprompterDesktop) {
+        screens = await window.teleprompterDesktop.getDisplays();
+    } else if (window.getScreenDetails) {
         try {
             const details = await window.getScreenDetails();
             screens = [...details.screens].filter(item => item !== details.currentScreen);
@@ -517,7 +566,8 @@ async function startPrompter() {
         const winH = target ? target.availHeight : (screen.availHeight || 1080);
         const left = target ? target.availLeft : 0;
         const top = target ? target.availTop : 0;
-        const winFeatures = `popup=yes,fullscreen=yes,width=${winW},height=${winH},left=${left},top=${top},location=no,toolbar=no,menubar=no,status=no`;
+        const fullscreenFeature = window.teleprompterDesktop ? '' : 'fullscreen=yes,';
+        const winFeatures = `popup=yes,${fullscreenFeature}width=${winW},height=${winH},left=${left},top=${top},location=no,toolbar=no,menubar=no,status=no`;
 
         const win = window.open("", `VI_MONITOR_${mon.id}`, winFeatures);
         
@@ -563,6 +613,7 @@ async function startPrompter() {
     </div>
     <button id="fullscreen-button" type="button">전체화면 (모든 창)</button>
     <script>
+        const isDesktopPrompt = !!(window.teleprompterDesktop || (window.opener && window.opener.teleprompterDesktop));
         const stage = document.getElementById("stage");
         function fitStage() {
             const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
@@ -574,7 +625,7 @@ async function startPrompter() {
         fitStage();
         let wasWindowFullscreen = !!window.fullScreen;
         addEventListener("resize", () => {
-            if (wasWindowFullscreen && !window.fullScreen) requestCloseAll();
+            if (!isDesktopPrompt && wasWindowFullscreen && !window.fullScreen) requestCloseAll();
             wasWindowFullscreen = !!window.fullScreen;
         });
 
@@ -596,12 +647,16 @@ async function startPrompter() {
             }
         });
         document.addEventListener("fullscreenchange", () => {
+            if (isDesktopPrompt) return;
             if (document.fullscreenElement) document.getElementById("fullscreen-button").hidden = true;
             else requestCloseAll();
         });
         if (window.fullScreen) document.getElementById("fullscreen-button").hidden = true;
+        if (isDesktopPrompt) {
+            document.getElementById("fullscreen-button").hidden = true;
+        }
 
-        let speed = 2; let playing = false; let pos = 0;
+        let speed = ${playbackState.speed}; let playing = false; let pos = 0;
         const el = document.getElementById("tele");
         
         requestAnimationFrame(() => {
@@ -651,9 +706,10 @@ async function startPrompter() {
                 }
             }
             
-            if(cmd === 'toggle') playing = !playing;
-            if(cmd === 'speedUp') speed += 0.5;
-            if(cmd === 'speedDown') { speed -= 0.5; if(speed < 0) speed = 0; }
+            if(cmd === 'playbackState' && val) {
+                speed = val.speed;
+                playing = val.playing;
+            }
             if(cmd === 'stepUp') {
                 const line = parseFloat(getComputedStyle(el).lineHeight);
                 pos -= line;
@@ -674,13 +730,16 @@ async function startPrompter() {
             if (e.code === "Space") { e.preventDefault(); cmd = 'toggle'; }
             else if (e.key === "ArrowRight") { e.preventDefault(); cmd = 'speedUp'; }
             else if (e.key === "ArrowLeft") { e.preventDefault(); cmd = 'speedDown'; }
-            else if (e.key === "ArrowUp") { e.preventDefault(); cmd = 'stepUp'; }
-            else if (e.key === "ArrowDown") { e.preventDefault(); cmd = 'stepDown'; }
+            else if (e.key === "ArrowUp") { e.preventDefault(); cmd = 'stepDown'; }
+            else if (e.key === "ArrowDown") { e.preventDefault(); cmd = 'stepUp'; }
 
             if (cmd && window.opener) {
                 window.opener.postMessage({ cmd: cmd }, "*");
             }
         });
+        if (isDesktopPrompt) {
+            window.opener.teleprompterDesktop.readyPrompt(${mon.id}).catch(error => console.error(error));
+        }
     <\/script>
 </body>
 </html>
@@ -694,9 +753,13 @@ async function startPrompter() {
     if (isBlocked) {
         alert("브라우저가 팝업을 차단했습니다. 이 사이트의 팝업을 허용한 뒤 START를 다시 누르세요.");
     }
+    updatePlaybackController();
 }
 
 function requestPrompterFullscreen() {
+    if (window.teleprompterDesktop) {
+        return window.teleprompterDesktop.fullscreenAll().then(() => []);
+    }
     childWindows = childWindows.filter(win => !win.closed);
     // Make every request synchronously within the original button click.
     const requests = childWindows.map(win => {
@@ -714,6 +777,14 @@ function requestPrompterFullscreen() {
 
 function broadcastCommand(cmd, val = null) {
     childWindows = childWindows.filter(win => !win.closed);
+    if (['toggle', 'speedUp', 'speedDown'].includes(cmd)) {
+        if (cmd === 'toggle') playbackState.playing = childWindows.length > 0 && !playbackState.playing;
+        if (cmd === 'speedUp') playbackState.speed += 0.5;
+        if (cmd === 'speedDown') playbackState.speed = Math.max(0, playbackState.speed - 0.5);
+        cmd = 'playbackState';
+        val = { ...playbackState };
+        updatePlaybackController();
+    }
     childWindows.forEach(win => {
         win.postMessage({ cmd, val }, "*");
     });
@@ -730,8 +801,8 @@ document.addEventListener("keydown", (e) => {
     if (e.code === "Space") { e.preventDefault(); command = 'toggle'; }
     else if (e.key === "ArrowRight") { e.preventDefault(); command = 'speedUp'; }
     else if (e.key === "ArrowLeft") { e.preventDefault(); command = 'speedDown'; }
-    else if (e.key === "ArrowUp") { e.preventDefault(); command = 'stepUp'; }
-    else if (e.key === "ArrowDown") { e.preventDefault(); command = 'stepDown'; }
+    else if (e.key === "ArrowUp") { e.preventDefault(); command = 'stepDown'; }
+    else if (e.key === "ArrowDown") { e.preventDefault(); command = 'stepUp'; }
 
     if (command) {
         broadcastCommand(command);
