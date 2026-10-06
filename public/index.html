@@ -124,6 +124,8 @@
     .editor-scroll-wrapper::-webkit-scrollbar-thumb:hover { background: rgba(0, 229, 255, 0.3); }
 
     #scriptInput {
+        font-family: "Malgun Gothic", sans-serif !important;
+        font-size: 48px !important;
         width: 100%; 
         min-height: 100%; 
         padding: 40px;
@@ -134,6 +136,7 @@
     }
     
     #scriptInput * {
+        font-family: inherit !important;
         margin: 0 !important;
         padding: 0 !important;
         line-height: inherit !important;
@@ -413,7 +416,7 @@ function updateEditorStyle() {
     el.style.paddingLeft = marginPercent + '%';
     el.style.paddingRight = marginPercent + '%';
     
-    el.style.fontSize = (outSize * 0.6) + 'px';
+    el.style.fontSize = '48px';
     el.style.textAlign = currentAlign;
     el.style.lineHeight = lh;
 
@@ -440,7 +443,22 @@ updateEditorStyle();
 document.addEventListener('selectionchange', () => {
     if (document.activeElement === document.getElementById('scriptInput')) updateEditorRatio();
 });
-document.getElementById('scriptInput').addEventListener('input', updateEditorRatio);
+function normalizeScriptFonts() {
+    const input = document.getElementById('scriptInput');
+    input.querySelectorAll('*').forEach(node => {
+        const weight = node.style.fontWeight;
+        const italic = node.style.fontStyle;
+        ['font', 'font-family', 'font-size', 'font-size-adjust'].forEach(property => node.style.removeProperty(property));
+        if (weight) node.style.fontWeight = weight;
+        if (italic) node.style.fontStyle = italic;
+        node.removeAttribute('face');
+        if (node.tagName === 'FONT') node.removeAttribute('size');
+    });
+}
+document.getElementById('scriptInput').addEventListener('input', () => {
+    normalizeScriptFonts();
+    updateEditorRatio();
+});
 
 document.getElementById('scriptInput').addEventListener('keyup', () => { 
     saveSelection(); 
@@ -473,6 +491,7 @@ function loadScript(event) {
     const reader = new FileReader();
     reader.onload = function(e) {
         document.getElementById('scriptInput').innerHTML = e.target.result;
+        normalizeScriptFonts();
         event.target.value = '';
     };
     reader.readAsText(file);
@@ -489,6 +508,7 @@ function closePrompters() {
 }
 
 async function startPrompter() {
+    normalizeScriptFonts();
     updateEditorRatio();
     const config = [
         { use: document.getElementById('useMon1').checked, id: 1, mx: document.getElementById('m1X').checked, my: document.getElementById('m1Y').checked },
@@ -562,7 +582,7 @@ async function startPrompter() {
 <head>
     <title>VI MONITOR ${mon.id}</title>
     <style>
-        body { margin:0; background:black; color:white; overflow:hidden; font-family:sans-serif; }
+        body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         #stage { position:absolute; width:1920px; height:1080px; overflow:hidden; transform-origin:top left; }
         .flip-container {
             position: absolute; top: 0; left: 0; width: 1920px; height: 1080px;
@@ -575,6 +595,7 @@ async function startPrompter() {
             top: 0;
         }
         #tele * {
+            font-family: inherit !important;
             margin: 0 !important;
             padding: 0 !important;
             line-height: inherit !important;
