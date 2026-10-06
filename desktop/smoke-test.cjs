@@ -12,7 +12,7 @@ async function waitFor(predicate) {
 async function run({ app, editor, prompts, screen, output }) {
     const report = { ok: false, displays: screen.getAllDisplays().length };
     try {
-        const count = Math.min(2, report.displays);
+        const count = Math.min(3, report.displays);
         await editor.webContents.executeJavaScript(`(() => {
             const input = document.getElementById('scriptInput');
             input.innerHTML = '<div>' + 'Wrapping text changes between editor and output. '.repeat(35) + '</div><div><b id="caret-target">Cursor target</b><br>Next line</div>';
@@ -22,7 +22,10 @@ async function run({ app, editor, prompts, screen, output }) {
             updateEditorRatio();
             document.getElementById('m2Y').checked = true;
             document.getElementById('m2X').checked = true;
-            document.getElementById('useMon2').checked = ${count === 2};
+            document.getElementById('useMon2').checked = ${count === 3};
+            document.getElementById('useMon3').checked = ${count >= 2};
+            document.getElementById('m3Y').checked = true;
+            document.getElementById('m3X').checked = true;
             startPrompter();
         })()`);
         await waitFor(() => prompts.size === count);
@@ -48,6 +51,8 @@ async function run({ app, editor, prompts, screen, output }) {
         })()`);
         await waitFor(async () => (await Promise.all([...prompts.keys()].map(caretDistance))).every(distance => distance < 1));
         report.initialCaretCentered = true;
+        assert.deepEqual([...prompts.keys()].map(win => win.promptId), count === 3 ? [1, 2, 3] : count === 2 ? [1, 3] : [1]);
+        report.outputIds = [...prompts.keys()].map(win => win.promptId);
         report.windows = await Promise.all([...prompts.keys()].map(async win => {
             assert.equal(win.isAlwaysOnTop(), true);
             assert.equal(win.isResizable(), false);

@@ -38,7 +38,7 @@ function createEditor() {
     editor.removeMenu();
     editor.webContents.on('will-navigate', event => event.preventDefault());
     editor.webContents.setWindowOpenHandler(({ url, frameName, features }) => {
-        if (url !== 'about:blank' || !/^VI_MONITOR_[12]$/.test(frameName)) return { action: 'deny' };
+        if (url !== 'about:blank' || !/^VI_MONITOR_[123]$/.test(frameName)) return { action: 'deny' };
         const values = Object.fromEntries(features.split(',').map(value => value.split('=')));
         const displays = getOrderedDisplays();
         const target = displays.find(display => display.bounds.x === Number(values.left)
@@ -95,7 +95,7 @@ ipcMain.handle('teleprompter:fullscreen-all', event => {
 });
 
 ipcMain.handle('teleprompter:prompt-ready', (event, id) => {
-    if (!editor || editor.isDestroyed() || event.sender !== editor.webContents || ![1, 2].includes(id)) {
+    if (!editor || editor.isDestroyed() || event.sender !== editor.webContents || ![1, 2, 3].includes(id)) {
         throw new Error('Invalid sender');
     }
     const win = [...prompts.keys()].find(item => item.promptId === id && prompts.get(item) === session);

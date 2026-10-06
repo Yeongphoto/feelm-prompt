@@ -160,7 +160,7 @@
 
     .monitor-settings-grid {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
         gap: 20px;
     }
 
@@ -308,6 +308,17 @@
                 <div class="mon-options">
                     <label><input type="checkbox" id="m2X"> Mirror X (좌우)</label>
                     <label><input type="checkbox" id="m2Y"> Flip Y (상하)</label>
+                </div>
+            </div>
+
+            <div class="mon-panel">
+                <div class="mon-header">
+                    <input type="checkbox" id="useMon3">
+                    <strong>MONITOR 3 (활성화)</strong>
+                </div>
+                <div class="mon-options">
+                    <label><input type="checkbox" id="m3X"> Mirror X (좌우)</label>
+                    <label><input type="checkbox" id="m3Y"> Flip Y (상하)</label>
                 </div>
             </div>
         </div>
@@ -481,7 +492,8 @@ async function startPrompter() {
     updateEditorRatio();
     const config = [
         { use: document.getElementById('useMon1').checked, id: 1, mx: document.getElementById('m1X').checked, my: document.getElementById('m1Y').checked },
-        { use: document.getElementById('useMon2').checked, id: 2, mx: document.getElementById('m2X').checked, my: document.getElementById('m2Y').checked }
+        { use: document.getElementById('useMon2').checked, id: 2, mx: document.getElementById('m2X').checked, my: document.getElementById('m2Y').checked },
+        { use: document.getElementById('useMon3').checked, id: 3, mx: document.getElementById('m3X').checked, my: document.getElementById('m3Y').checked }
     ];
 
     const align = currentAlign;

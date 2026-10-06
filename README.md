@@ -1,5 +1,7 @@
 # INVIDE Teleprompter
 
+MONITOR 1~3을 선택하여 최대 세 화면에 출력할 수 있습니다. 각 출력의 좌우·상하 반전을 별도로 설정할 수 있고 재생, 속도, 커서 정렬, 종료는 함께 적용됩니다. 켠 출력 수만큼 실제 화면이 필요하며, 외부 화면을 먼저 사용하고 편집창이 있는 화면은 마지막에 사용합니다. 편집창도 별도 화면에 유지하면서 세 화면에 출력하려면 총 네 화면이 필요합니다.
+
 편집기에서 커서를 놓으면 해당 텍스트가 두 출력창의 중앙 가이드선에 정렬됩니다. 글자 크기, 줄바꿈, 반전 설정에 관계없이 텍스트 위치를 기준으로 맞추며, 재생 중에 커서를 이동하면 해당 위치부터 재생을 이어갑니다.
 
 This repository contains the editable, single-file **1.5** teleprompter, its Windows Electron app, and the configuration for the existing Firebase Hosting project.
@@ -41,7 +43,7 @@ For a temporary preview channel, run `npm run preview`. Hosting only deploys `pu
 
 ## Multi-screen prompt windows
 
-Open the editor in current Chrome or Edge. Select MONITOR 1 and/or 2, then press START. Allow the site's **window management** permission and popups if prompted. The app assigns MONITOR 1 to an external screen first, then MONITOR 2 to the next screen; the editor's screen is used last. Each prompt window asks to open fullscreen on its assigned display. If the browser does not enter fullscreen automatically, click **전체화면** in that prompt window.
+Open the editor in current Chrome or Edge. Select up to three outputs (MONITOR 1, 2, and 3), then press START. Allow the site's **window management** permission and popups if prompted. The app assigns MONITOR 1 to an external screen first, then MONITOR 2 to the next screen; the editor's screen is used last. Each prompt window asks to open fullscreen on its assigned display. If the browser does not enter fullscreen automatically, click **전체화면** in that prompt window.
 
 Both prompt windows use the same 1920×1080 content canvas. It scales uniformly to fit each display, leaving black margins when aspect ratios differ, so text wraps in the same places. Press Escape in a prompt window to close the prompt session; leaving Fullscreen API mode also closes the other prompt window. Browser handling of Escape in a fullscreen popup can vary, so check this on the actual camera displays before a shoot. If the browser lacks the Window Management API, automatic placement on extended displays is unavailable.
 
