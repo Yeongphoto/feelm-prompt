@@ -22,6 +22,10 @@ npm run dev
 
 Open the local URL printed by the Firebase Hosting emulator. Edit `public/index.html`, then reload the page. Browser popup permission may be needed for the teleprompter display windows.
 
+### Orca browser check
+
+In this Orca project, keep the `Teleprompter Local` terminal running. It runs `npm run dev` and serves the editable page at **http://127.0.0.1:5000/**. The page is open in an Orca browser tab; reload that tab after each edit. If the terminal has stopped, run `npm run dev` again in a project terminal, then open the same URL in Orca's built-in browser. The Firebase configuration fixes the local Hosting port at 5000 so the address stays the same.
+
 ## Deploy
 
 Sign in with an account that can deploy to the existing Firebase project:
