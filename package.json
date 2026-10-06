@@ -1,0 +1,14 @@
+{
+  "name": "invide-teleprompter-hosting",
+  "private": true,
+  "version": "1.46.0",
+  "description": "INVIDE Teleprompter Firebase Hosting site",
+  "scripts": {
+    "dev": "firebase emulators:start --only hosting",
+    "deploy": "firebase deploy --only hosting",
+    "preview": "firebase hosting:channel:deploy preview"
+  },
+  "devDependencies": {
+    "firebase-tools": "^14.0.0"
+  }
+}
