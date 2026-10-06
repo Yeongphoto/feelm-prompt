@@ -46,18 +46,22 @@ async function run({ app, editor, prompts, screen, output }) {
             assert.equal(canvas.buttonHidden, true);
             return { fullscreen: true, fixed: true, bounds: win.getContentBounds(), canvas };
         }));
-        await editor.webContents.executeJavaScript("broadcastCommand('speedUp')");
+        assert.equal(await editor.webContents.executeJavaScript("document.querySelector('.playback-controller') === null"), true);
+        const first = [...prompts.keys()][0];
+        await first.webContents.executeJavaScript("document.querySelector('[data-command=speedUp]').click()");
         await waitFor(async () => (await Promise.all([...prompts.keys()].map(win =>
             win.webContents.executeJavaScript('speed === 2.5')))).every(Boolean));
-        await editor.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
+        await first.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
         await waitFor(async () => (await Promise.all([...prompts.keys()].map(win =>
             win.webContents.executeJavaScript('playing')))).every(Boolean));
-        assert.equal(await editor.webContents.executeJavaScript("document.getElementById('playbackSpeed').textContent"), '2.5');
-        await editor.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
+        for (const win of prompts.keys()) {
+            assert.equal(await win.webContents.executeJavaScript("document.getElementById('playbackSpeed').textContent"), '2.5');
+            assert.equal(await win.webContents.executeJavaScript("document.getElementById('playbackStatus').dataset.playing"), 'true');
+        }
+        await [...prompts.keys()].at(-1).webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
         await waitFor(async () => (await Promise.all([...prompts.keys()].map(win =>
             win.webContents.executeJavaScript('!playing')))).every(Boolean));
         report.playbackControls = true;
-        const first = [...prompts.keys()][0];
         const before = await first.webContents.executeJavaScript('pos');
         await first.webContents.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowUp'}))");
         await waitFor(async () => (await first.webContents.executeJavaScript('pos')) > before);
