@@ -1,0 +1,17 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.join(__dirname, '..');
+const packagePath = path.join(root, 'package.json');
+const pkg = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
+const [major, minor, patch] = pkg.version.split('.');
+const display = `${major}.${minor}.${patch.padStart(3, '0')}`;
+const htmlPath = path.join(root, 'public', 'index.html');
+const html = fs.readFileSync(htmlPath, 'utf8')
+    .replace(/<title>INVIDE TELEPROMPT [\d.]+<\/title>/, `<title>INVIDE TELEPROMPT ${display}</title>`)
+    .replace(/Editor Ver [\d.]+/, `Editor Ver ${display}`)
+    .replace(/VI MONITOR \$\{mon.id\}(?: — [\d.]+)?<\/title>/, `VI MONITOR \$\{mon.id\} — ${display}</title>`);
+fs.writeFileSync(htmlPath, html);
+pkg.build.win.artifactName = `INVIDE-Teleprompter-${display}-\${arch}-Portable.\${ext}`;
+pkg.build.nsis.artifactName = `INVIDE-Teleprompter-${display}-\${arch}-Setup.exe`;
+fs.writeFileSync(packagePath, JSON.stringify(pkg, null, 2) + '\n');
+console.log(`Display version: ${display} (package ${pkg.version})`);

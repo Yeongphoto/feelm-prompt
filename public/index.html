@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5</title>
+<title>INVIDE TELEPROMPT 1.5.001</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -224,7 +224,7 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5</span>
+        <span class="ver">Editor Ver 1.5.001</span>
     </header>
 
     <div class="editor-card">
@@ -580,7 +580,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id}</title>
+    <title>VI MONITOR ${mon.id} — 1.5.001</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
@@ -714,9 +714,9 @@ async function startPrompter() {
         }
         function renderPlaybackController() {
             const status = document.getElementById('playbackStatus');
-            status.textContent = playing ? '● 재생 중' : '● 정지';
+            status.textContent = playing ? (speed < 0 ? '◀ 역재생 중' : '▶ 재생 중') : 'Ⅱ 일시정지';
             status.dataset.playing = String(playing);
-            document.getElementById('playbackToggle').textContent = playing ? 'Ⅱ 정지' : '▶ 재생';
+            document.getElementById('playbackToggle').textContent = playing ? 'Ⅱ 일시정지' : '▶ 재생';
             document.getElementById('playbackSpeed').textContent = speed.toFixed(1);
         }
         document.querySelectorAll('[data-command]').forEach(button => {
@@ -785,7 +785,7 @@ async function startPrompter() {
 
         function loop() {
             if (playing && !drag) {
-                pos -= speed;
+                pos -= speed / 2;
                 el.style.top = pos + "px";
                 syncToMain();
             }
@@ -896,10 +896,17 @@ function requestPrompterFullscreen() {
 function broadcastCommand(cmd, val = null) {
     childWindows = childWindows.filter(win => !win.closed);
     if (['toggle', 'speedUp', 'speedDown', 'setPlaying'].includes(cmd)) {
-        if (cmd === 'setPlaying') playbackState.playing = val === true && childWindows.length > 0;
-        if (cmd === 'toggle') playbackState.playing = childWindows.length > 0 && !playbackState.playing;
-        if (cmd === 'speedUp') playbackState.speed += 0.5;
-        if (cmd === 'speedDown') playbackState.speed = Math.max(0, playbackState.speed - 0.5);
+        const previousSpeed = playbackState.speed;
+        if (cmd === 'toggle' || cmd === 'setPlaying') {
+            const requested = cmd === 'toggle' ? !playbackState.playing : val === true;
+            if (requested && playbackState.speed === 0) playbackState.speed = 0.5;
+            playbackState.playing = requested && childWindows.length > 0;
+        }
+        if (cmd === 'speedUp' || cmd === 'speedDown') {
+            playbackState.speed = Math.max(-1, Math.min(5, playbackState.speed + (cmd === 'speedUp' ? 0.5 : -0.5)));
+            if (playbackState.speed === 0) playbackState.playing = false;
+            else if (previousSpeed === 0) playbackState.playing = childWindows.length > 0;
+        }
         cmd = 'playbackState';
         val = { ...playbackState };
         updatePlaybackController();

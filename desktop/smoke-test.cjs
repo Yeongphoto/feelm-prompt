@@ -161,6 +161,27 @@ async function run({ app, editor, prompts, screen, output }) {
         } finally { first.webContents.debugger.detach(); }
         await waitFor(async () => (await Promise.all([...prompts.keys()].map(win => win.webContents.executeJavaScript('playing')))).every(Boolean));
         report.dragResume = true;
+        const step = await first.webContents.executeJavaScript(`new Promise(resolve => requestAnimationFrame(() => {
+            const before = pos;
+            requestAnimationFrame(() => resolve(pos - before));
+        }))`);
+        assert.ok(Math.abs(step + 1.25) < 0.01, 'New speed 2.5 must move 1.25 canvas pixels per frame');
+        await editor.webContents.executeJavaScript("for(let i=0;i<5;i++) broadcastCommand('speedDown')");
+        await waitFor(async () => (await Promise.all([...prompts.keys()].map(win => win.webContents.executeJavaScript('speed === 0 && !playing')))).every(Boolean));
+        await first.webContents.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown', {code:'Space', key:' '}))");
+        await waitFor(async () => (await Promise.all([...prompts.keys()].map(win => win.webContents.executeJavaScript('speed === 0.5 && playing')))).every(Boolean));
+        await editor.webContents.executeJavaScript("broadcastCommand('speedDown'); broadcastCommand('speedDown')");
+        await waitFor(async () => (await Promise.all([...prompts.keys()].map(win => win.webContents.executeJavaScript('speed === -0.5 && playing')))).every(Boolean));
+        const reverseBefore = await first.webContents.executeJavaScript('pos');
+        await waitFor(async () => await first.webContents.executeJavaScript('pos') > reverseBefore);
+        await editor.webContents.executeJavaScript("for(let i=0;i<20;i++) broadcastCommand('speedDown')");
+        await waitFor(async () => (await Promise.all([...prompts.keys()].map(win => win.webContents.executeJavaScript('speed === -1 && playing')))).every(Boolean));
+        await editor.webContents.executeJavaScript("for(let i=0;i<20;i++) broadcastCommand('speedUp')");
+        await waitFor(async () => (await Promise.all([...prompts.keys()].map(win => win.webContents.executeJavaScript('speed === 5 && playing')))).every(Boolean));
+        report.speedScaleAndLimits = true;
+        report.zeroPauseAndSpaceResume = true;
+        report.reversePlayback = true;
+
 
 
         [...prompts.keys()][0].close();

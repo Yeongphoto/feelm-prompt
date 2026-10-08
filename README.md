@@ -1,5 +1,7 @@
 # INVIDE Teleprompter
 
+현재 버전은 **1.5.001**(내부 패키지 1.5.1)입니다. 속도는 -1~5, 0.5 단위이며 기존 속도 1의 이동량은 새 속도 2에 해당합니다. 0은 일시정지이고 Space/재생 버튼으로 0.5 재생을 시작합니다. 음수는 역재생입니다. 변경 내역은 [CHANGELOG.md](CHANGELOG.md), 버전 관리 규칙은 [AGENTS.md](AGENTS.md)를 참고하세요. `npm run version:sync`는 패키지 버전에서 화면 표시와 배포 파일명을 맞추며 앱 빌드와 운영 배포 전에 자동 실행됩니다.
+
 출력창에서 마우스 왼쪽 버튼을 누르고 위아래로 드래그하면 대본을 밀어 이동할 수 있습니다. 텍스트 선택은 비활성화되고 모든 출력창에 같은 대본 위치가 적용됩니다. 화면 축소와 상하 반전도 반영하며, 재생 중에는 드래그하는 동안 잠시 멈췄다가 놓으면 이어서 재생합니다. 컨트롤러 버튼에서는 드래그를 시작하지 않습니다.
 
 ## 제작 기획
@@ -12,7 +14,7 @@ MONITOR 1~3을 선택하여 최대 세 화면에 출력할 수 있습니다. 각
 
 편집기에서 커서를 놓으면 해당 텍스트가 두 출력창의 중앙 가이드선에 정렬됩니다. 글자 크기, 줄바꿈, 반전 설정에 관계없이 텍스트 위치를 기준으로 맞추며, 재생 중에 커서를 이동하면 해당 위치부터 재생을 이어갑니다.
 
-This repository contains the editable, single-file **1.5** teleprompter, its Windows Electron app, and the configuration for the existing Firebase Hosting project.
+This repository contains the editable, single-file **1.5.001** teleprompter, its Windows Electron app, and the configuration for the existing Firebase Hosting project.
 
 ## Files
 
@@ -75,8 +77,8 @@ MONITOR 1은 편집창이 있는 화면 외의 첫 화면, MONITOR 2는 다음 �
 
 빌드 결과는 `release/`에 생성됩니다.
 
-- `INVIDE-Teleprompter-1.5.0-x64-Setup.exe`: Windows 설치 프로그램
-- `INVIDE-Teleprompter-1.5.0-x64-Portable.zip`: 압축을 풀고 `INVIDE Teleprompter.exe`를 실행하는 설치 없는 프로그램
+- `INVIDE-Teleprompter-1.5.001-x64-Setup.exe`: Windows 설치 프로그램
+- `INVIDE-Teleprompter-1.5.001-x64-Portable.zip`: 압축을 풀고 `INVIDE Teleprompter.exe`를 실행하는 설치 없는 프로그램
 
 앱에는 HTML이 포함되어 인터넷 없이 실행할 수 있습니다. 웹 업데이트는 `npm run deploy`, 앱 업데이트는 다시 빌드한 실행 파일 배포로 반영합니다. 웹 주소를 Chrome에서 열면 Chrome의 권한 조건이 그대로 적용됩니다. 실행 파일은 현재 코드 서명 인증서 없이 빌드합니다.
 
