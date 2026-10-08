@@ -130,6 +130,39 @@ async function run({ app, editor, prompts, screen, output }) {
         await first.webContents.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown', {key:'ArrowDown'}))");
         await waitFor(async () => (await first.webContents.executeJavaScript('pos')) < afterUp);
         report.reversedArrows = true;
+        async function dragOutput(win, distance) {
+            win.webContents.debugger.attach('1.3');
+            try {
+                await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {type:'mousePressed', x:400, y:700, button:'left', buttons:1, clickCount:1});
+                await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {type:'mouseMoved', x:400, y:700 + distance, button:'left', buttons:1});
+                await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {type:'mouseReleased', x:400, y:700 + distance, button:'left', buttons:0, clickCount:1});
+            } finally { win.webContents.debugger.detach(); }
+        }
+        const dragBefore = await first.webContents.executeJavaScript('pos');
+        await dragOutput(first, 80);
+        await waitFor(async () => (await Promise.all([...prompts.keys()].map(win => win.webContents.executeJavaScript('pos')))).every(value => Math.abs(value - dragBefore - 80) < 1));
+        assert.equal(await first.webContents.executeJavaScript("getComputedStyle(document.body).userSelect"), 'none');
+        assert.equal(await first.webContents.executeJavaScript('window.getSelection().toString()'), '');
+        if (count > 1) {
+            const mirrored = [...prompts.keys()].at(-1);
+            const beforeMirror = await mirrored.webContents.executeJavaScript('pos');
+            await dragOutput(mirrored, 80);
+            await waitFor(async () => (await Promise.all([...prompts.keys()].map(win => win.webContents.executeJavaScript('pos')))).every(value => Math.abs(value - beforeMirror + 80) < 1));
+        }
+        report.dragSync = true;
+        await first.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
+        await waitFor(async () => await first.webContents.executeJavaScript('playing'));
+        first.webContents.debugger.attach('1.3');
+        try {
+            await first.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {type:'mousePressed', x:400, y:700, button:'left', buttons:1, clickCount:1});
+            await waitFor(async () => (await Promise.all([...prompts.keys()].map(win => win.webContents.executeJavaScript('!playing')))).every(Boolean));
+            await first.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {type:'mouseMoved', x:400, y:760, button:'left', buttons:1});
+            await first.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {type:'mouseReleased', x:400, y:760, button:'left', buttons:0, clickCount:1});
+        } finally { first.webContents.debugger.detach(); }
+        await waitFor(async () => (await Promise.all([...prompts.keys()].map(win => win.webContents.executeJavaScript('playing')))).every(Boolean));
+        report.dragResume = true;
+
+
         [...prompts.keys()][0].close();
         await waitFor(() => prompts.size === 0);
         assert.equal(editor.isDestroyed(), false);

@@ -583,6 +583,8 @@ async function startPrompter() {
     <title>VI MONITOR ${mon.id}</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
+        body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
+        body.dragging { cursor:grabbing; }
         #stage { position:absolute; width:1920px; height:1080px; overflow:hidden; transform-origin:top left; }
         .flip-container {
             position: absolute; top: 0; left: 0; width: 1920px; height: 1080px;
@@ -725,6 +727,42 @@ async function startPrompter() {
         });
         renderPlaybackController();
 
+        let drag = null;
+        function sendDragCommand(cmd, val) {
+            if (window.opener) window.opener.postMessage({ cmd, val }, '*');
+        }
+        document.body.addEventListener('dragstart', event => event.preventDefault());
+        document.body.addEventListener('pointerdown', event => {
+            if (!event.isPrimary || event.button !== 0 || event.target.closest('button, input, select, textarea, .playback-controller')) return;
+            event.preventDefault();
+            drag = { id:event.pointerId, y:event.clientY, pos, resume:playing };
+            document.body.setPointerCapture(event.pointerId);
+            document.body.classList.add('dragging');
+            window.getSelection().removeAllRanges();
+            sendDragCommand('setPlaying', false);
+        });
+        document.body.addEventListener('pointermove', event => {
+            if (!drag || event.pointerId !== drag.id) return;
+            event.preventDefault();
+            const scale = stage.getBoundingClientRect().width / 1920;
+            pos = drag.pos + (event.clientY - drag.y) / scale * ${mon.my ? -1 : 1};
+            el.style.top = pos + 'px';
+            caretAnchor = null;
+            sendDragCommand('dragPosition', { pos });
+        });
+        function finishDrag(event) {
+            if (!drag || (event.pointerId !== undefined && event.pointerId !== drag.id)) return;
+            const finished = drag;
+            drag = null;
+            document.body.classList.remove('dragging');
+            if (document.body.hasPointerCapture(finished.id)) document.body.releasePointerCapture(finished.id);
+            sendDragCommand('setPlaying', finished.resume);
+        }
+        document.body.addEventListener('pointerup', finishDrag);
+        document.body.addEventListener('pointercancel', finishDrag);
+        document.body.addEventListener('lostpointercapture', finishDrag);
+        window.addEventListener('blur', finishDrag);
+
         
         requestAnimationFrame(() => {
             if (caretAnchor) alignCaret(caretAnchor);
@@ -746,7 +784,7 @@ async function startPrompter() {
         }
 
         function loop() {
-            if (playing) {
+            if (playing && !drag) {
                 pos -= speed;
                 el.style.top = pos + "px";
                 syncToMain();
@@ -779,6 +817,12 @@ async function startPrompter() {
                 }
             }
             
+            if(cmd === 'dragPosition' && val && Number.isFinite(val.pos)) {
+                pos = val.pos;
+                el.style.top = pos + 'px';
+                caretAnchor = null;
+                syncToMain();
+            }
             if(cmd === 'playbackState' && val) {
                 speed = val.speed;
                 playing = val.playing;
@@ -851,7 +895,8 @@ function requestPrompterFullscreen() {
 
 function broadcastCommand(cmd, val = null) {
     childWindows = childWindows.filter(win => !win.closed);
-    if (['toggle', 'speedUp', 'speedDown'].includes(cmd)) {
+    if (['toggle', 'speedUp', 'speedDown', 'setPlaying'].includes(cmd)) {
+        if (cmd === 'setPlaying') playbackState.playing = val === true && childWindows.length > 0;
         if (cmd === 'toggle') playbackState.playing = childWindows.length > 0 && !playbackState.playing;
         if (cmd === 'speedUp') playbackState.speed += 0.5;
         if (cmd === 'speedDown') playbackState.speed = Math.max(0, playbackState.speed - 0.5);
@@ -897,7 +942,7 @@ window.addEventListener("message", (e) => {
                 currentEditorRatio = e.data.ratio; 
             }
         } else {
-            broadcastCommand(e.data.cmd);
+            broadcastCommand(e.data.cmd, e.data.val);
         }
     }
 });
