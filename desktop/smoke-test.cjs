@@ -95,11 +95,16 @@ async function run({ app, editor, prompts, screen, output }) {
         try {
             for (const type of ['keyDown','keyUp']) await first.webContents.debugger.sendCommand('Input.dispatchKeyEvent',{type,key:' ',code:'Space',windowsVirtualKeyCode:32});
             await waitFor(async () => await first.webContents.executeJavaScript('playing'));
+            assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().recording'),true);
+            const autoNumber = await editor.webContents.executeJavaScript('takeRecorder.snapshot().number');
             assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-collapse').getAttribute('aria-expanded')"),'false');
             for (const type of ['keyDown','keyUp']) await first.webContents.debugger.sendCommand('Input.dispatchKeyEvent',{type,key:' ',code:'Space',windowsVirtualKeyCode:32});
             await waitFor(async () => await first.webContents.executeJavaScript('!playing'));
+            assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().number'),autoNumber);
         } finally {first.webContents.debugger.detach();}
         report.spaceAfterPanelButton = true;
+        report.firstSpaceStartsRecording = true;
+        const initialReading = await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs');
         await first.webContents.executeJavaScript("document.getElementById('room-collapse').click(); document.getElementById('room-start').click()");
         assert.equal(await first.webContents.executeJavaScript("document.activeElement.id === 'room-collapse'"),false);
         await waitFor(async () => await first.webContents.executeJavaScript("!document.getElementById('control-room').classList.contains('room-transitioning')"));
@@ -107,7 +112,14 @@ async function run({ app, editor, prompts, screen, output }) {
         assert.equal(await first.webContents.executeJavaScript("[...document.querySelectorAll('.control-icon')].every(icon=>{const a=icon.getBoundingClientRect(),b=icon.parentElement.getBoundingClientRect();return Math.abs(a.left+a.width/2-b.left-b.width/2)<0.1 && Math.abs(a.top+a.height/2-b.top-b.height/2)<0.1})"),true);
         await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().recording'));
         await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().durationMs >= 1000'));
-        assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs'), 0);
+        assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs'), initialReading);
+        assert.equal(await first.webContents.executeJavaScript("getComputedStyle(document.getElementById('room-summary-time')).fontSize"),'40px');
+        assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-summary-time').getBoundingClientRect().top < document.querySelector('.playback-main').getBoundingClientRect().top"),true);
+        assert.equal(await first.webContents.executeJavaScript("document.querySelector('.room-summary').textContent.includes('(낭독')"),true);
+        const timelineEnds = await first.webContents.executeJavaScript("(async()=>{const saved=pos;const tick=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));pos=540;el.style.top=pos+'px';await tick();const start=document.getElementById('script-timeline').getAttribute('aria-valuenow');pos=540-el.offsetHeight;el.style.top=pos+'px';await tick();const end=document.getElementById('script-timeline').getAttribute('aria-valuenow');pos=saved;el.style.top=pos+'px';await tick();return [start,end];})()");
+        assert.deepEqual(timelineEnds,['0','100']);
+        for (const win of [...prompts.keys()].slice(1)) assert.equal(await win.webContents.executeJavaScript("document.getElementById('script-timeline')===null"),true);
+        report.largeTopTimesAndTimeline = true;
         const controlSizes = await first.webContents.executeJavaScript("JSON.stringify([...document.querySelectorAll('.playback-main button, #room-collapse, #playbackStatus')].map(el => {const r=el.getBoundingClientRect(); return [r.width,r.height,getComputedStyle(el).fontSize]}))");
         await first.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
         await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs >= 300'));

@@ -44,27 +44,37 @@ const directorRoomStyles = `
 #room-demo-note { min-height:34px; }
 .room-history { margin-top:12px; border-top:1px solid #35404b; padding-top:8px; font-size:11px; color:#9eacba; }
 .room-history-row { display:flex; justify-content:space-between; gap:8px; padding:4px 0; font-variant-numeric:tabular-nums; }
+.playback-controller { width:600px; }
+.room-summary { display:flex; align-items:baseline; flex-wrap:wrap; gap:8px; margin:0; min-height:48px; }
+.room-summary b { font-size:40px; line-height:48px; font-weight:700; }
+.room-summary > span { white-space:nowrap; }
+.room-reading { color:#aebac7; }
+.room-state { display:flex; align-items:center; gap:8px; flex-shrink:0; min-height:22px; margin-bottom:12px; font-size:12px; color:#aebac7; }
+.room-state::before { content:''; width:7px; height:7px; border-radius:50%; background:#6b7987; }
+.room-recording .room-state::before { background:#ff5969; box-shadow:0 0 0 4px #ff596922; }
+.room-recording .room-state { color:#ffc5cc; }
+.script-timeline { position:fixed; top:24px; bottom:24px; right:6px; width:12px; z-index:103; pointer-events:none; }
+.timeline-track { position:absolute; top:22px; bottom:22px; left:4px; width:4px; background:#ffffff20; border-radius:4px; }
+.timeline-fill { position:absolute; inset:0 0 auto; height:0; background:#00e5ff70; border-radius:4px; }
+.timeline-thumb { position:absolute; left:-3px; top:0; width:10px; height:20px; border-radius:5px; background:#00e5ff; box-shadow:0 0 8px #00e5ff40; }
+.timeline-label { position:absolute; right:0; font:9px/12px Consolas,monospace; color:#8998a6; }
+.timeline-label:last-child { bottom:0; }
 `;
 
 const directorRoomMarkup = `
 <section id="control-room" class="playback-controller" aria-label="감독 컨트롤룸">
     <div class="room-header" id="room-handle">
-        <span class="room-title">MONITOR 1 · 컨트롤룸</span>
+        <div class="room-summary" aria-label="촬영 및 낭독 시간"><span>촬영 <b id="room-summary-time">00:00:00</b></span><span class="room-reading">(낭독 <b id="room-summary-ok">00:00:00</b>)</span></div>
         <button id="room-collapse" type="button" aria-expanded="true" aria-controls="room-details" aria-label="컨트롤룸 접기"><span class="control-icon icon-minus" aria-hidden="true"></span></button>
     </div>
-    <div class="room-note">촬영 경과 기준 · 카메라 TC와 별도</div>
     <div class="playback-main">
         <button id="playbackToggle" type="button" data-command="toggle" aria-label="재생" title="Space"><span class="control-icon icon-play" aria-hidden="true"></span></button>
         <button type="button" data-command="speedDown" aria-label="속도 낮추기" title="← 속도 낮추기"><span class="control-icon icon-minus" aria-hidden="true"></span></button>
         <span id="playbackStatus" role="status" aria-live="polite"><strong id="playbackSpeed">2.0</strong></span>
         <button type="button" data-command="speedUp" aria-label="속도 높이기" title="→ 속도 높이기"><span class="control-icon icon-plus" aria-hidden="true"></span></button>
     </div>
-    <div class="room-summary"><span id="room-take-status" role="status">TAKE 00 · 대기</span><span>촬영 <b id="room-summary-time">00:00:00</b> · 낭독 <b id="room-summary-ok">00:00:00</b></span></div>
+    <div class="room-state"><span id="room-take-status" role="status">TAKE 00 · 대기</span></div>
     <div class="room-details" id="room-details">
-        <div class="room-times">
-            <div class="room-time"><span>촬영 경과</span><strong id="room-record-time">00:00:00</strong></div>
-            <div class="room-time"><span>누적 낭독</span><strong id="room-ok-time">00:00:00</strong></div>
-        </div>
         <div class="room-note">OK컷 예상 <b id="room-ok-estimate">00:00:00</b> · 역재생은 낭독에서 제외</div>
         <div class="room-actions">
             <button id="room-start" type="button">테이크 시작</button>
@@ -82,7 +92,12 @@ const directorRoomMarkup = `
         <div class="room-history" id="room-history">종료된 테이크 없음</div>
         <div class="room-hint">Space 재생 · ←→ 속도 · ↑↓ 줄 이동 · ESC 닫기</div>
     </div>
-</section>`;
+</section>
+<aside id="script-timeline" class="script-timeline" role="progressbar" aria-label="대본 현재 위치" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <span class="timeline-label">0%</span>
+    <div class="timeline-track"><div class="timeline-fill"></div><div class="timeline-thumb"></div></div>
+    <span class="timeline-label">100%</span>
+</aside>`;
 
 function setupDirectorRoom() {
     const room = document.getElementById('control-room');
@@ -98,7 +113,7 @@ function setupDirectorRoom() {
     room.addEventListener('click', event => event.target.closest('button')?.blur());
     const storageKey = 'invide.control-room.layout.v1';
     let userPosition = false;
-    let layout = { x:Math.max(16, innerWidth - 364), y:24, collapsed:false };
+    let layout = { x:Math.max(16, innerWidth - 624), y:24, collapsed:false };
     try {
         const saved = JSON.parse(localStorage.getItem(storageKey));
         if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) { userPosition = true; layout = {x:saved.x, y:saved.y, collapsed:saved.collapsed === true}; }
@@ -109,7 +124,7 @@ function setupDirectorRoom() {
         details.inert = layout.collapsed;
         if (!userPosition) layout.x = innerWidth - room.offsetWidth - 24;
         layout.x = Math.max(8, Math.min(layout.x, innerWidth - room.offsetWidth - 8));
-        const summary = room.querySelector('.room-summary');
+        const summary = room.querySelector('.room-state');
         const anchorHeight = summary.offsetTop + summary.offsetHeight + 14;
         layout.y = Math.max(8, Math.min(layout.y, innerHeight - anchorHeight - 8));
         room.style.maxHeight = Math.max(anchorHeight, innerHeight - layout.y - 8) + 'px';
@@ -182,9 +197,8 @@ function setupDirectorRoom() {
         document.getElementById('room-take-status').textContent = 'TAKE ' + String(state.number).padStart(2, '0') + (state.recording ? ' · 기록 중' : state.number ? ' · 종료' : ' · 대기');
         const recording = format(state.durationMs);
         const reading = format(state.readingMs);
-        document.getElementById('room-record-time').textContent = recording;
+        room.classList.toggle('room-recording',state.recording);
         document.getElementById('room-summary-time').textContent = recording;
-        document.getElementById('room-ok-time').textContent = reading;
         document.getElementById('room-summary-ok').textContent = reading;
         document.getElementById('room-ok-estimate').textContent = format(state.okMs);
         document.getElementById('room-reread').disabled = !state.recording || !state.positionKnown;

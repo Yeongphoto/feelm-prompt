@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5.007</title>
+<title>INVIDE TELEPROMPT 1.5.008</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -224,7 +224,7 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5.007</span>
+        <span class="ver">Editor Ver 1.5.008</span>
     </header>
 
     <div class="editor-card">
@@ -344,6 +344,7 @@ document.addEventListener('contextmenu', event => event.preventDefault());
 let childWindows = [];
 let closingPrompters = false;
 const playbackState = { playing: false, speed: 2 };
+let autoTakeArmed = true;
 const takeStorageKey = 'invide.take-records.v1';
 const takeRecorder = createTakeRecorder({
     load: () => { try { return JSON.parse(localStorage.getItem(takeStorageKey) || '[]'); } catch (_) { return []; } },
@@ -525,6 +526,7 @@ function loadScript(event) {
 }
 
 function closePrompters() {
+    autoTakeArmed = true;
     takeRecorder.end('출력 종료');
     if (closingPrompters) return;
     closingPrompters = true;
@@ -614,7 +616,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.5.007</title>
+    <title>VI MONITOR ${mon.id} — 1.5.008</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
@@ -844,6 +846,15 @@ async function startPrompter() {
                 el.style.top = pos + "px";
                 syncToMain();
             }
+            const timeline = document.getElementById('script-timeline');
+            if (timeline) {
+                const progress = Math.max(0,Math.min(1,(540-pos)/Math.max(1,el.offsetHeight)));
+                const track = timeline.querySelector('.timeline-track');
+                timeline.querySelector('.timeline-fill').style.height = (progress*100)+'%';
+                timeline.querySelector('.timeline-thumb').style.top = (progress*Math.max(0,track.clientHeight-20))+'px';
+                timeline.setAttribute('aria-valuenow',String(Math.round(progress*100)));
+                timeline.setAttribute('aria-valuetext',Math.round(progress*100)+'% · 대본 위치');
+            }
             requestAnimationFrame(loop);
         }
         loop();
@@ -903,7 +914,7 @@ async function startPrompter() {
                 (e.target.closest('button') && !e.target.closest('#control-room')))) return;
             if (e.repeat && e.code === 'Space') { e.preventDefault(); return; }
             let cmd = null;
-            if (e.code === "Space") { e.preventDefault(); cmd = 'toggle'; }
+            if (e.code === "Space") { e.preventDefault(); cmd = 'spaceToggle'; }
             else if (e.key === "ArrowRight") { e.preventDefault(); cmd = 'speedUp'; }
             else if (e.key === "ArrowLeft") { e.preventDefault(); cmd = 'speedDown'; }
             else if (e.key === "ArrowUp") { e.preventDefault(); cmd = 'stepDown'; }
@@ -952,6 +963,15 @@ function requestPrompterFullscreen() {
 }
 
 function broadcastCommand(cmd, val = null) {
+    if (cmd === 'spaceToggle') {
+        if (!playbackState.playing && autoTakeArmed && childWindows.some(win=>!win.closed)) {
+            const input = document.getElementById('scriptInput');
+            takeRecorder.start({html:input.innerHTML,text:input.textContent,anchor:currentCaret});
+            autoTakeArmed = false;
+            publishTakeState();
+        }
+        cmd = 'toggle';
+    }
     if (cmd === 'syncCaret') {
         const input = document.getElementById('scriptInput');
         takeRecorder.setScript(input.innerHTML,input.textContent);
@@ -988,7 +1008,7 @@ document.addEventListener("keydown", (e) => {
 
     let command = null;
 
-    if (e.code === "Space") { e.preventDefault(); command = 'toggle'; }
+    if (e.code === "Space") { e.preventDefault(); if(e.repeat) return; command = 'spaceToggle'; }
     else if (e.key === "ArrowRight") { e.preventDefault(); command = 'speedUp'; }
     else if (e.key === "ArrowLeft") { e.preventDefault(); command = 'speedDown'; }
     else if (e.key === "ArrowUp") { e.preventDefault(); command = 'stepDown'; }
