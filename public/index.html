@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5.008</title>
+<title>INVIDE TELEPROMPT 1.5.009</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -224,7 +224,7 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5.008</span>
+        <span class="ver">Editor Ver 1.5.009</span>
     </header>
 
     <div class="editor-card">
@@ -616,7 +616,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.5.008</title>
+    <title>VI MONITOR ${mon.id} — 1.5.009</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
@@ -1021,8 +1021,13 @@ document.addEventListener("keydown", (e) => {
 
 window.addEventListener("message", (e) => {
     if (childWindows.includes(e.source) && e.data && e.data.cmd) {
-        if (['takeStart', 'takeEnd', 'takeExport', 'takeStateRequest', 'takePosition', 'takePrepare', 'takeConfirm', 'takeCancel', 'takeUndo'].includes(e.data.cmd)) {
+        if (['takeStart', 'takeEnd', 'takeExport', 'takeStateRequest', 'takePosition', 'takePrepare', 'takeConfirm', 'takeCancel', 'takeUndo', 'takeReset'].includes(e.data.cmd)) {
             if (e.source.name !== 'VI_MONITOR_1') return;
+            if (e.data.cmd === 'takeReset') {
+                broadcastCommand('setPlaying',false);
+                takeRecorder.resetSession();
+                autoTakeArmed = true;
+            }
             if (e.data.cmd === 'takeStart') {
                 const input = document.getElementById('scriptInput');
                 takeRecorder.start({html:input.innerHTML,text:input.textContent,anchor:currentCaret});

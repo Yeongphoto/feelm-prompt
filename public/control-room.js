@@ -64,7 +64,7 @@ const directorRoomStyles = `
 const directorRoomMarkup = `
 <section id="control-room" class="playback-controller" aria-label="감독 컨트롤룸">
     <div class="room-header" id="room-handle">
-        <div class="room-summary" aria-label="촬영 및 낭독 시간"><span>촬영 <b id="room-summary-time">00:00:00</b></span><span class="room-reading">(낭독 <b id="room-summary-ok">00:00:00</b>)</span></div>
+        <div class="room-summary" aria-label="기록 및 낭독 시간"><span>기록 <b id="room-summary-time">00:00:00</b></span><span class="room-reading">(낭독 <b id="room-summary-ok">00:00:00</b>)</span></div>
         <button id="room-collapse" type="button" aria-expanded="true" aria-controls="room-details" aria-label="컨트롤룸 접기"><span class="control-icon icon-minus" aria-hidden="true"></span></button>
     </div>
     <div class="playback-main">
@@ -77,18 +77,19 @@ const directorRoomMarkup = `
     <div class="room-details" id="room-details">
         <div class="room-note">OK컷 예상 <b id="room-ok-estimate">00:00:00</b> · 역재생은 낭독에서 제외</div>
         <div class="room-actions">
-            <button id="room-start" type="button">테이크 시작</button>
-            <button id="room-end" type="button" disabled>종료</button>
+            <button id="room-start" type="button">기록 시작</button>
+            <button id="room-end" type="button" disabled>기록 종료</button>
             <button id="room-reread" type="button" disabled>여기부터 다시 읽기</button>
             <button id="room-export" type="button" disabled>기록 내보내기</button>
             <button id="room-undo" type="button" disabled>마지막 교체 취소</button>
+            <button id="room-reset" type="button" title="이전 기록 보관 · 시간과 테이크 초기화 · 대본과 위치 유지">세션 초기화</button>
         </div>
         <div id="room-reread-preview" class="room-preview" hidden></div>
         <div id="room-confirm-actions" class="room-actions" hidden>
             <button id="room-confirm" type="button">재독 확정</button>
             <button id="room-cancel" type="button">준비 취소</button>
         </div>
-        <div id="room-demo-note" class="room-note" role="status">카메라 녹화와 함께 테이크 시작을 누르세요.</div>
+        <div id="room-demo-note" class="room-note" role="status">Space로 재생과 기록을 시작하세요.</div>
         <div class="room-history" id="room-history">종료된 테이크 없음</div>
         <div class="room-hint">Space 재생 · ←→ 속도 · ↑↓ 줄 이동 · ESC 닫기</div>
     </div>
@@ -194,7 +195,7 @@ function setupDirectorRoom() {
         return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
     };
     function renderTake(state) {
-        document.getElementById('room-take-status').textContent = 'TAKE ' + String(state.number).padStart(2, '0') + (state.recording ? ' · 기록 중' : state.number ? ' · 종료' : ' · 대기');
+        document.getElementById('room-take-status').textContent = '세션 ' + String(state.sessionId).padStart(2,'0') + ' · TAKE ' + String(state.number).padStart(2, '0') + (state.recording ? ' · 기록 중' : state.number ? ' · 종료' : ' · 대기');
         const recording = format(state.durationMs);
         const reading = format(state.readingMs);
         room.classList.toggle('room-recording',state.recording);
@@ -210,21 +211,22 @@ function setupDirectorRoom() {
         document.getElementById('room-start').disabled = state.recording;
         document.getElementById('room-end').disabled = !state.recording;
         document.getElementById('room-export').disabled = !state.hasRecords;
-        document.getElementById('room-demo-note').textContent = state.storageError || state.notice || (state.recording ? '프롬프트를 멈춰도 촬영 경과는 계속 누적됩니다.' : '로컬 자동 저장 · JSON으로 백업할 수 있습니다.');
+        document.getElementById('room-demo-note').textContent = state.storageError || state.notice || (state.recording ? '프롬프트를 멈춰도 기록 경과는 계속 누적됩니다.' : '로컬 자동 저장 · JSON으로 백업할 수 있습니다.');
         const history = document.getElementById('room-history');
         history.replaceChildren();
         if (!state.history.length) history.textContent = '종료된 테이크 없음';
         state.history.forEach(take => {
             const row = document.createElement('div'); row.className = 'room-history-row';
             const label = document.createElement('span');
-            label.textContent = 'TAKE ' + String(take.number).padStart(2, '0') + (take.status === 'interrupted' ? ' · 중단' : '');
-            const time = document.createElement('span'); time.textContent = '촬영 ' + format(take.durationMs) + ' · 낭독 ' + format(take.readingMs);
+            label.textContent = '세션 ' + String(take.sessionId).padStart(2,'0') + ' · TAKE ' + String(take.number).padStart(2, '0') + (take.status === 'interrupted' ? ' · 중단' : '');
+            const time = document.createElement('span'); time.textContent = '기록 ' + format(take.durationMs) + ' · 낭독 ' + format(take.readingMs);
             row.append(label, time); history.append(row);
         });
         fitRoom();
     }
     document.getElementById('room-start').addEventListener('click', () => send('takeStart'));
     document.getElementById('room-end').addEventListener('click', () => send('takeEnd'));
+    document.getElementById('room-reset').addEventListener('click', () => send('takeReset'));
     document.getElementById('room-export').addEventListener('click', () => send('takeExport'));
     document.getElementById('room-reread').addEventListener('click', () => { captureTakePosition(); send('takePrepare'); });
     document.getElementById('room-confirm').addEventListener('click', () => send('takeConfirm'));

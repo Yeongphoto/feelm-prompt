@@ -100,3 +100,49 @@ test('interpolated cuts retain boundary samples and mismatched revisions cannot 
     assert.equal(r.prepareReread().pending,null);
     assert.equal(r.snapshot().okMs,5000);
 });
+
+test('session reset archives the current take, restarts numbering and persists the empty session', () => {
+    let now=0;
+    let saved;
+    const r=createTakeRecorder({now:()=>now,save:data=>{saved=JSON.parse(JSON.stringify(data));}});
+    r.start({html:'old',text:'old'});
+    r.setPlayback({playing:true,speed:1});
+    now=2000;
+    r.setScript('edited','edited');
+    assert.equal(r.snapshot().sessionId,1);
+    assert.equal(r.snapshot().number,1);
+    assert.equal(r.snapshot().recording,true);
+    now=3500;
+    const reset=r.resetSession();
+    assert.equal(reset.sessionId,2);
+    assert.equal(reset.number,0);
+    assert.equal(reset.durationMs,0);
+    assert.equal(reset.readingMs,0);
+    assert.equal(reset.okMs,0);
+    assert.equal(reset.recording,false);
+    const archive=r.exportData().takes[0];
+    assert.equal(archive.reason,'세션 초기화');
+    assert.equal(archive.durationMs,3500);
+    assert.equal(archive.readingMs,3500);
+    assert.equal(archive.scriptVersions.length,2);
+    const restored=createTakeRecorder({now:()=>now,load:()=>saved});
+    assert.equal(restored.snapshot().sessionId,2);
+    assert.equal(restored.snapshot().number,0);
+    assert.equal(restored.snapshot().durationMs,0);
+    restored.start({text:'new'});
+    assert.equal(restored.snapshot().number,1);
+    assert.equal(restored.snapshot().readingMs,0);
+    assert.equal(restored.exportData().takes.length,2);
+    restored.end();restored.start();
+    assert.equal(restored.snapshot().number,2);
+});
+
+test('legacy saved arrays retain their take numbers and migrate without deleting records', () => {
+    const r=createTakeRecorder({load:()=>[{number:7,status:'ended',durationMs:1000,readingMs:0,segments:[],events:[]}]});
+    assert.equal(r.snapshot().number,7);
+    r.start();assert.equal(r.snapshot().number,8);
+    r.resetSession();r.start();
+    assert.equal(r.snapshot().number,1);
+    assert.equal(r.exportData().takes.length,3);
+    assert.deepEqual(r.exportData().takes.map(t=>t.sessionId),[1,1,2]);
+});

@@ -2,9 +2,14 @@ function createTakeRecorder(options = {}) {
     const clock = options.now || (() => performance.now());
     const wall = options.wall || (() => new Date().toISOString());
     const save = options.save || (() => {});
-    let takes = options.load ? options.load() : [];
+    const loaded = options.load ? options.load() : [];
+    let takes = Array.isArray(loaded) ? loaded : loaded?.takes;
     if (!Array.isArray(takes)) takes = [];
     takes = takes.filter(t => t && Number.isFinite(t.number) && Array.isArray(t.segments) && Array.isArray(t.events));
+    for (const take of takes) if (!Number.isInteger(take.sessionId) || take.sessionId < 1) take.sessionId = 1;
+    let sessionId = Number.isInteger(loaded?.currentSession) && loaded.currentSession > 0 ? loaded.currentSession : Math.max(1,...takes.map(t=>t.sessionId));
+    let sessions = Array.isArray(loaded?.sessions) ? loaded.sessions.filter(s=>s && Number.isInteger(s.id) && s.id>0) : [];
+    if (!sessions.some(s=>s.id===sessionId)) sessions.push({id:sessionId,startedAt:wall(),endedAt:null});
     for (const take of takes) {
         if (take.status === 'recording') {
             take.status = 'interrupted';
@@ -38,14 +43,14 @@ function createTakeRecorder(options = {}) {
         }
     }
     function snapshot() {
-        const last = active || takes.at(-1);
+        const last = active || takes.filter(t=>t.sessionId===sessionId).at(-1);
         const durationMs = active ? elapsed() : (last?.durationMs || 0);
         const readingMs = (last?.readingMs || 0) + (active && segment ? Math.max(0, durationMs - segment.inMs) : 0);
         return {
-            recording:!!active, number:last?.number || 0, durationMs, readingMs, storageError,
+            recording:!!active, sessionId, number:last?.number || 0, durationMs, readingMs, storageError,
             okMs:(last?.segments || []).filter(s => s.accepted !== false).reduce((sum,s) => sum + Math.max(0,s.outMs-s.inMs),0) + (segment ? Math.max(0,durationMs-segment.inMs) : 0),
             pending, canUndo:!!(active && undo), notice, positionKnown:!!position,
-            history:takes.filter(t => t !== active).slice(-3).reverse().map(t => ({number:t.number, durationMs:t.durationMs, readingMs:t.readingMs, status:t.status})),
+            history:takes.filter(t => t !== active).slice(-3).reverse().map(t => ({sessionId:t.sessionId,number:t.number, durationMs:t.durationMs, readingMs:t.readingMs, status:t.status})),
             hasRecords:takes.length > 0
         };
     }
@@ -54,17 +59,17 @@ function createTakeRecorder(options = {}) {
         const records = takes.map(t => t !== active ? t : ({...t, durationMs:state.durationMs, readingMs:state.readingMs,
             segments:segment ? [...t.segments, {...segment, outMs:state.durationMs, reason:'export-checkpoint'}] : [...t.segments]}));
         records.forEach(t => { t.okMs = t.segments.filter(s => s.accepted !== false).reduce((sum,s) => sum+Math.max(0,s.outMs-s.inMs),0); });
-        return {formatVersion:2, kind:'teleprompter-elapsed-time', exportedAt:wall(), takes:records};
+        return {formatVersion:3, kind:'teleprompter-elapsed-time', exportedAt:wall(), currentSession:sessionId, sessions, takes:records};
     }
     function persist() {
-        if (!takes.length) return;
-        try { save(exportData().takes); storageError = ''; }
+        if (!takes.length && sessions.length === 1) return;
+        try { save(exportData()); storageError = ''; }
         catch (_) { storageError = '자동 저장 실패 · JSON으로 기록을 내보내세요.'; }
     }
     function start({html = '', text = '', anchor = null} = {}) {
         if (active) return snapshot();
         started = clock();
-        active = {id:wall() + '-' + (takes.length + 1), number:Math.max(0, ...takes.map(t => t.number)) + 1,
+        active = {id:wall() + '-' + (takes.length + 1), sessionId, number:Math.max(0, ...takes.filter(t=>t.sessionId===sessionId).map(t => t.number)) + 1,
             startedAt:wall(), endedAt:null, status:'recording', durationMs:0, readingMs:0,
             scriptHtml:html, scriptVersions:[{id:1,html,text,hash:textFingerprint(text)}], segments:[], events:[{type:'start', atMs:0}], reason:null};
         position = null; pending = null; undo = null; notice = '';
@@ -94,6 +99,16 @@ function createTakeRecorder(options = {}) {
         if (active) active.events.push({type:'playback', atMs:elapsed(), ...playback});
         openSegment();
         persist();
+    }
+    function resetSession() {
+        end('세션 초기화');
+        sessions.find(s=>s.id===sessionId).endedAt = wall();
+        sessionId = Math.max(sessionId,...sessions.map(s=>s.id),...takes.map(t=>t.sessionId)) + 1;
+        sessions.push({id:sessionId,startedAt:wall(),endedAt:null});
+        playback = {...playback,playing:false};
+        position = null; pending = null; undo = null;
+        notice = '세션 초기화 완료 · 이전 기록 보관 · Space로 새 기록을 시작하세요.';
+        persist(); return snapshot();
     }
     function mark(type, value) {
         if (!active) return;
@@ -174,7 +189,7 @@ function createTakeRecorder(options = {}) {
         persist(); return snapshot();
     }
     persist();
-    return {start, end, setPlayback, mark, snapshot, persist, exportData, setScript, observe, prepareReread, confirmReread, cancelReread, undoReread};
+    return {start, end, setPlayback, mark, snapshot, persist, exportData, setScript, observe, prepareReread, confirmReread, cancelReread, undoReread, resetSession};
 }
 function textFingerprint(text) {
     let hash = 2166136261;
