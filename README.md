@@ -1,10 +1,10 @@
 # INVIDE Teleprompter
 
-1.5.003은 **더미 감독 컨트롤룸** 버전입니다. MONITOR 1의 제목 영역을 드래그해 패널을 이동하고 −/＋로 접고 펼칩니다. 재생·속도는 실제 동작하며 MONITOR 2·3은 대본과 가이드선만 표시합니다. 테이크 시작·종료·재독과 시간은 샘플이며 기록은 저장하지 않습니다. 패널 위치·접힘 상태만 보존합니다. 이번 빌드는 `release/1.5.003/`에 생성합니다.
+1.5.004은 **더미 감독 컨트롤룸** 버전입니다. MONITOR 1의 제목 영역을 드래그해 패널을 이동하고 −/＋로 접고 펼칩니다. 재생·속도는 실제 동작하며 MONITOR 2·3은 대본과 가이드선만 표시합니다. 테이크 시작·종료·재독과 시간은 샘플이며 기록은 저장하지 않습니다. 패널 위치·접힘 상태만 보존합니다. 이번 빌드는 `release/1.5.004/`에 생성합니다.
 
 
 
-현재 버전은 **1.5.003**(내부 패키지 1.5.3)입니다. 속도는 -1~5, 0.5 단위이며 기존 속도 1의 이동량은 새 속도 2에 해당합니다. 0은 일시정지이고 Space/재생 버튼으로 0.5 재생을 시작합니다. 음수는 역재생입니다. 변경 내역은 [CHANGELOG.md](CHANGELOG.md), 버전 관리 규칙은 [AGENTS.md](AGENTS.md)를 참고하세요. `npm run version:sync`는 패키지 버전에서 화면 표시와 배포 파일명을 맞추며 앱 빌드와 운영 배포 전에 자동 실행됩니다.
+현재 버전은 **1.5.004**(내부 패키지 1.5.4)입니다. 속도는 -1~5, 0.5 단위이며 기존 속도 1의 이동량은 새 속도 2에 해당합니다. 0은 일시정지이고 Space/재생 버튼으로 0.5 재생을 시작합니다. 음수는 역재생입니다. 변경 내역은 [CHANGELOG.md](CHANGELOG.md), 버전 관리 규칙은 [AGENTS.md](AGENTS.md)를 참고하세요. `npm run version:sync`는 패키지 버전에서 화면 표시와 배포 파일명을 맞추며 앱 빌드와 운영 배포 전에 자동 실행됩니다.
 
 출력창에서 마우스 왼쪽 버튼을 누르고 위아래로 드래그하면 대본을 밀어 이동할 수 있습니다. 텍스트 선택은 비활성화되고 모든 출력창에 같은 대본 위치가 적용됩니다. 화면 축소와 상하 반전도 반영하며, 재생 중에는 드래그하는 동안 잠시 멈췄다가 놓으면 이어서 재생합니다. 컨트롤러 버튼에서는 드래그를 시작하지 않습니다.
 
@@ -14,11 +14,11 @@
 
 편집기는 맑은 고딕 48px로 고정됩니다. 붙여넣기와 파일 불러오기 시 글꼴·크기 서식을 제거하고 굵게, 밑줄, 색상은 유지합니다. 재생창도 맑은 고딕을 사용하며 글자 크기 슬라이더는 재생창에만 적용됩니다.
 
-MONITOR 1~3을 선택하여 최대 세 화면에 출력할 수 있습니다. 각 출력의 좌우·상하 반전을 별도로 설정할 수 있고 재생, 속도, 커서 정렬, 종료는 함께 적용됩니다. 켠 출력 수만큼 실제 화면이 필요하며, 외부 화면을 먼저 사용하고 편집창이 있는 화면은 마지막에 사용합니다. 편집창도 별도 화면에 유지하면서 세 화면에 출력하려면 총 네 화면이 필요합니다.
+MONITOR 1~3을 선택하여 최대 세 화면에 출력합니다. MONITOR 1은 편집기가 있는 화면의 감독 출력이며, MONITOR 2·3은 외부 화면의 출연자 출력입니다. 출력 수만큼 실제 화면이 필요합니다. 감독 출력은 편집기와 같은 화면에 별도 창으로 열립니다.
 
 편집기에서 커서를 놓으면 해당 텍스트가 두 출력창의 중앙 가이드선에 정렬됩니다. 글자 크기, 줄바꿈, 반전 설정에 관계없이 텍스트 위치를 기준으로 맞추며, 재생 중에 커서를 이동하면 해당 위치부터 재생을 이어갑니다.
 
-This repository contains the editable, single-file **1.5.003** teleprompter, its Windows Electron app, and the configuration for the existing Firebase Hosting project.
+This repository contains the editable, single-file **1.5.004** teleprompter, its Windows Electron app, and the configuration for the existing Firebase Hosting project.
 
 ## Files
 
@@ -59,7 +59,7 @@ For a temporary preview channel, run `npm run preview`. Hosting only deploys `pu
 
 ## Multi-screen prompt windows
 
-Open the editor in current Chrome or Edge. Select up to three outputs (MONITOR 1, 2, and 3), then press START. Allow the site's **window management** permission and popups if prompted. The app assigns MONITOR 1 to an external screen first, then MONITOR 2 to the next screen; the editor's screen is used last. Each prompt window asks to open fullscreen on its assigned display. If the browser does not enter fullscreen automatically, click **전체화면** in that prompt window.
+Open the editor in current Chrome or Edge. Select up to three outputs (MONITOR 1, 2, and 3), then press START. Allow the site's **window management** permission and popups if prompted. MONITOR 1 opens on the editor display; MONITOR 2 and 3 use external displays ordered by screen coordinates. Each prompt window asks to open fullscreen on its assigned display. If the browser does not enter fullscreen automatically, click **전체화면** in that prompt window.
 
 Both prompt windows use the same 1920×1080 content canvas. It scales uniformly to fit each display, leaving black margins when aspect ratios differ, so text wraps in the same places. Press Escape in a prompt window to close the prompt session; leaving Fullscreen API mode also closes the other prompt window. Browser handling of Escape in a fullscreen popup can vary, so check this on the actual camera displays before a shoot. If the browser lacks the Window Management API, automatic placement on extended displays is unavailable.
 
@@ -79,12 +79,12 @@ npm run build:desktop   # Windows x64 설치 파일 및 Portable ZIP 생성
 
 앱에서는 화면 관리·팝업·전체화면 권한 요청 없이 START로 출력 창을 만듭니다. 출력은 모니터 전체 영역에 테두리 없는 고정 창으로 표시되고, 제목 표시줄·최대화 버튼이 없으며 이동·크기 변경이 차단됩니다. ESC 또는 출력 창 하나를 닫으면 출력 창들이 함께 닫히고 편집창은 유지됩니다.
 
-MONITOR 1은 편집창이 있는 화면 외의 첫 화면, MONITOR 2는 다음 화면에 배치됩니다. 편집 화면은 마지막에 사용합니다. 노트북과 외부 화면 하나가 연결되어 있고 노트북에서 편집을 계속하려면 MONITOR 1만 켜세요. 두 외부 모니터를 연결하면 MONITOR 1과 2를 모두 켤 수 있습니다.
+MONITOR 1은 START 시 편집기가 있는 화면에 배치됩니다. MONITOR 2·3은 외부 화면을 좌표 순서대로 사용합니다. 노트북과 외부 화면 하나에서는 MONITOR 1·2를 켜세요.
 
 빌드 결과는 `release/`에 생성됩니다.
 
-- `INVIDE-Teleprompter-1.5.003-x64-Setup.exe`: Windows 설치 프로그램
-- `INVIDE-Teleprompter-1.5.003-x64-Portable.zip`: 압축을 풀고 `INVIDE Teleprompter.exe`를 실행하는 설치 없는 프로그램
+- `INVIDE-Teleprompter-1.5.004-x64-Setup.exe`: Windows 설치 프로그램
+- `INVIDE-Teleprompter-1.5.004-x64-Portable.zip`: 압축을 풀고 `INVIDE Teleprompter.exe`를 실행하는 설치 없는 프로그램
 
 앱에는 HTML이 포함되어 인터넷 없이 실행할 수 있습니다. 웹 업데이트는 `npm run deploy`, 앱 업데이트는 다시 빌드한 실행 파일 배포로 반영합니다. 웹 주소를 Chrome에서 열면 Chrome의 권한 조건이 그대로 적용됩니다. 실행 파일은 현재 코드 서명 인증서 없이 빌드합니다.
 

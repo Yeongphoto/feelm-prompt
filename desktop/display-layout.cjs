@@ -2,7 +2,7 @@ function orderDisplays(displays, editorDisplayId) {
     const external = displays.filter(display => display.id !== editorDisplayId)
         .sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y);
     const editor = displays.find(display => display.id === editorDisplayId);
-    return editor ? [...external, editor] : external;
+    return editor ? [editor, ...external] : external;
 }
 
 function promptWindowOptions(display) {

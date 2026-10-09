@@ -81,6 +81,8 @@ async function run({ app, editor, prompts, screen, output }) {
         }));
         assert.equal(await editor.webContents.executeJavaScript("document.querySelector('.playback-controller') === null"), true);
         const first = [...prompts.keys()][0];
+        assert.equal(first.promptDisplay.id, screen.getDisplayMatching(editor.getBounds()).id);
+        report.directorOnEditorDisplay = true;
         await waitFor(async () => await first.webContents.executeJavaScript("Math.abs(document.getElementById('control-room').getBoundingClientRect().right - innerWidth + 24) < 1"));
         const beforePanel = await first.webContents.executeJavaScript("JSON.stringify({pos, width:stage.offsetWidth, height:stage.offsetHeight, content:el.offsetHeight})");
         await first.webContents.executeJavaScript("document.getElementById('room-collapse').click()");

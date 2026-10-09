@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5.003</title>
+<title>INVIDE TELEPROMPT 1.5.004</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -224,7 +224,7 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5.003</span>
+        <span class="ver">Editor Ver 1.5.004</span>
     </header>
 
     <div class="editor-card">
@@ -545,7 +545,7 @@ async function startPrompter() {
         return;
     }
 
-    // The editor's screen is assigned last so MONITOR 1 goes to the camera display.
+    // MONITOR 1 is the director output on the editor display; actor outputs use external displays.
     let screens = [];
     if (window.teleprompterDesktop) {
         screens = await window.teleprompterDesktop.getDisplays();
@@ -554,7 +554,7 @@ async function startPrompter() {
             const details = await window.getScreenDetails();
             screens = [...details.screens].filter(item => item !== details.currentScreen);
             screens.sort((a, b) => a.left - b.left || a.top - b.top);
-            screens.push(details.currentScreen);
+            screens.unshift(details.currentScreen);
         } catch (error) {
             alert("화면 배치 권한이 없어 자동 배치할 수 없습니다. 브라우저에서 화면 관리 권한을 허용한 뒤 START를 다시 누르세요.");
             return;
@@ -587,7 +587,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.5.003</title>
+    <title>VI MONITOR ${mon.id} — 1.5.004</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
