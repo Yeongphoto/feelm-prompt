@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5.009</title>
+<title>INVIDE TELEPROMPT 1.5.010</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -224,7 +224,7 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5.009</span>
+        <span class="ver">Editor Ver 1.5.010</span>
     </header>
 
     <div class="editor-card">
@@ -345,6 +345,7 @@ let childWindows = [];
 let closingPrompters = false;
 const playbackState = { playing: false, speed: 2 };
 let autoTakeArmed = true;
+let latestTakePoint = null;
 const takeStorageKey = 'invide.take-records.v1';
 const takeRecorder = createTakeRecorder({
     load: () => { try { return JSON.parse(localStorage.getItem(takeStorageKey) || '[]'); } catch (_) { return []; } },
@@ -616,7 +617,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.5.009</title>
+    <title>VI MONITOR ${mon.id} — 1.5.010</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
@@ -749,6 +750,7 @@ async function startPrompter() {
         }
         document.querySelectorAll('[data-command]').forEach(button => {
             button.addEventListener('click', () => {
+                if (button.dataset.command === 'toggle') captureTakePosition();
                 if (window.opener) window.opener.postMessage({cmd:button.dataset.command}, '*');
                 button.blur();
             });
@@ -756,6 +758,72 @@ async function startPrompter() {
         renderPlaybackController();
 
         const textFingerprint = ${textFingerprint.toString()};
+        let directorMarkers = [];
+        let markerElements = [];
+        function markerY(anchor) {
+            if (!anchor) return null;
+            const walker = document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+            let remaining = anchor.offset;
+            let lastNode = null;
+            while (walker.nextNode()) {
+                const node = walker.currentNode;
+                if (node.length) lastNode = node;
+                if (remaining >= node.length) { remaining -= node.length; continue; }
+                const range = document.createRange();
+                range.setStart(node,remaining); range.setEnd(node,remaining+1);
+                const rect = range.getBoundingClientRect();
+                return rect.height ? (rect.top+rect.bottom)/2 : null;
+            }
+            if (remaining===0 && lastNode) {
+                const range=document.createRange();range.setStart(lastNode,lastNode.length-1);range.setEnd(lastNode,lastNode.length);
+                const rect=range.getBoundingClientRect();return rect.height?(rect.top+rect.bottom)/2:null;
+            }
+            return null;
+        }
+        function renderDirectorMarkers(markers,hash) {
+            if (hash && hash!==textFingerprint(el.textContent)) markers=[];
+            const stamps = document.getElementById('script-stamps');
+            if (!stamps || JSON.stringify(markers)===JSON.stringify(directorMarkers)) return;
+            directorMarkers = JSON.parse(JSON.stringify(markers));
+            stamps.replaceChildren();
+            const track = document.querySelector('.timeline-markers');
+            track.replaceChildren();
+            markerElements = directorMarkers.map(marker=>{
+                const badge = document.createElement('span');
+                badge.textContent = marker.id; badge.dataset.stampId = marker.id;
+                badge.className = 'script-stamp'+(marker.kind==='edit'?' is-edit':marker.accepted===false?' is-excluded':marker.replacement?' is-replacement':'');
+                badge.title = marker.kind==='edit'?'대본 수정 이력':marker.accepted===false?'교체된 기존 낭독 구간':'낭독 구간';
+                stamps.append(badge);
+                let tick = null;
+                if (marker.replacement || marker.kind==='edit') {
+                    tick = document.createElement('span'); tick.dataset.stampId = marker.id;
+                    tick.className = 'timeline-marker'+(marker.kind==='edit'?' is-edit':marker.accepted===false?' is-excluded':'');
+                    track.append(tick);
+                }
+                return {marker,badge,tick};
+            });
+        }
+        function positionDirectorMarkers() {
+            const bounds = stage.getBoundingClientRect();
+            const scale = bounds.width/1920;
+            const rows = [];
+            markerElements.forEach(({marker,badge,tick})=>{
+                const y = markerY(marker.anchor || marker.stop || marker.start);
+                badge.hidden = y===null || y<0 || y>innerHeight;
+                if (y!==null) {
+                    const column=rows.filter(previous=>Math.abs(previous-y)<18).length;rows.push(y);
+                    badge.style.top=y+'px';badge.style.left=(Math.max(8,bounds.left+8)+column*46)+'px';
+                }
+                if (tick) {
+                    const startY = markerY(marker.anchor || marker.start);
+                    tick.hidden = startY===null;
+                    if(startY!==null) {
+                        const progress = Math.max(0,Math.min(1,((startY-bounds.top)/scale-pos)/Math.max(1,el.offsetHeight)));
+                        tick.style.top = (progress*100)+'%';
+                    }
+                }
+            });
+        }
         function captureTakePosition() {
             if (${mon.id} !== 1 || !window.opener) return;
             const bounds = stage.getBoundingClientRect();
@@ -786,6 +854,7 @@ async function startPrompter() {
         (${setupDirectorRoom.toString()})();
         let drag = null;
         function sendDragCommand(cmd, val) {
+            if (cmd === 'setPlaying') captureTakePosition();
             if (window.opener) window.opener.postMessage({ cmd, val }, '*');
         }
         document.body.addEventListener('dragstart', event => event.preventDefault());
@@ -848,6 +917,7 @@ async function startPrompter() {
             }
             const timeline = document.getElementById('script-timeline');
             if (timeline) {
+                positionDirectorMarkers();
                 const progress = Math.max(0,Math.min(1,(540-pos)/Math.max(1,el.offsetHeight)));
                 const track = timeline.querySelector('.timeline-track');
                 timeline.querySelector('.timeline-fill').style.height = (progress*100)+'%';
@@ -921,6 +991,7 @@ async function startPrompter() {
             else if (e.key === "ArrowDown") { e.preventDefault(); cmd = 'stepUp'; }
 
             if (cmd && window.opener) {
+                if (cmd === 'spaceToggle') captureTakePosition();
                 window.opener.postMessage({ cmd: cmd }, "*");
             }
         });
@@ -967,6 +1038,7 @@ function broadcastCommand(cmd, val = null) {
         if (!playbackState.playing && autoTakeArmed && childWindows.some(win=>!win.closed)) {
             const input = document.getElementById('scriptInput');
             takeRecorder.start({html:input.innerHTML,text:input.textContent,anchor:currentCaret});
+            takeRecorder.observe(latestTakePoint);
             autoTakeArmed = false;
             publishTakeState();
         }
@@ -1031,8 +1103,9 @@ window.addEventListener("message", (e) => {
             if (e.data.cmd === 'takeStart') {
                 const input = document.getElementById('scriptInput');
                 takeRecorder.start({html:input.innerHTML,text:input.textContent,anchor:currentCaret});
+                takeRecorder.observe(latestTakePoint);
             }
-            if (e.data.cmd === 'takePosition') { takeRecorder.observe(e.data.val); return; }
+            if (e.data.cmd === 'takePosition') { latestTakePoint=e.data.val; takeRecorder.observe(e.data.val); return; }
             if (['takePrepare','takeConfirm','takeUndo'].includes(e.data.cmd)) broadcastCommand('setPlaying',false);
             if (e.data.cmd === 'takePrepare') takeRecorder.prepareReread();
             if (e.data.cmd === 'takeConfirm') takeRecorder.confirmReread();

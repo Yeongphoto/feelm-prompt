@@ -146,3 +146,62 @@ test('legacy saved arrays retain their take numbers and migrate without deleting
     assert.equal(r.exportData().takes.length,3);
     assert.deepEqual(r.exportData().takes.map(t=>t.sessionId),[1,1,2]);
 });
+
+test('ten lines: edit unread line 6, restart line 4, retain lines 1-3 and replace lines 4-5', () => {
+    let now=0;
+    let text=Array.from({length:10},(_,i)=>'줄'+String(i+1).padStart(2,'0')+'본문\n').join('');
+    const r=createTakeRecorder({now:()=>now});
+    const at=line=>r.observe({offset:text.indexOf('줄'+String(line).padStart(2,'0')),hash:textFingerprint(text)});
+    r.start({text});at(1);r.setPlayback({playing:true,speed:1});
+    for(let line=2;line<=5;line++){now=(line-1)*1000;at(line);}
+    now=5000;r.setPlayback({playing:false,speed:1});
+    assert.equal(r.snapshot().markers[0].id,'T1');
+    const stopOffset=r.snapshot().markers[0].stop.offset;
+    text=text.replace('줄06본문','줄06수정내용');r.setScript(text,text);
+    text=text.replace('줄06수정내용','줄06수정내용추가');r.setScript(text,text);
+    assert.equal(r.snapshot().markers.filter(m=>m.kind==='edit').length,1);
+    assert.equal(r.snapshot().markers[0].stop.offset,stopOffset);
+    assert.equal(r.snapshot().number,1);
+    assert.equal(r.snapshot().okMs,5000);
+    at(4);r.setPlayback({playing:true,speed:1});
+    assert.equal(r.snapshot().okMs,3000);
+    assert.equal(r.snapshot().readingMs,5000);
+    assert.equal(r.snapshot().markers.find(m=>m.id==='T1').accepted,false);
+    assert.equal(r.snapshot().markers.find(m=>m.id==='T2').start.offset,text.indexOf('줄04'));
+    assert.equal(r.snapshot().markers.find(m=>m.id==='T2').replacement,true);
+    now=8000;at(7);r.setPlayback({playing:false,speed:1});
+    assert.equal(r.snapshot().okMs,6000);
+    assert.equal(r.snapshot().readingMs,8000);
+    r.undoReread();
+    assert.equal(r.snapshot().okMs,5000);
+    assert.equal(r.snapshot().markers.find(m=>m.id==='T1').accepted,true);
+    assert.equal(r.snapshot().markers.find(m=>m.id==='T2').accepted,false);
+    assert.equal(r.exportData().takes[0].events.some(e=>e.editId==='E1'),true);
+});
+
+test('inserting text before recorded lines moves stamps without matching repeated wording', () => {
+    let now=0,text='same\nsame\nsame\nsame\nsame\n';
+    const r=createTakeRecorder({now:()=>now});
+    const at=offset=>r.observe({offset,hash:textFingerprint(text)});
+    r.start({text});at(0);r.setPlayback({playing:true,speed:1});
+    now=1000;at(5);now=2000;at(10);now=3000;at(15);
+    r.setPlayback({playing:false,speed:1});
+    text='added\n'+text;r.setScript(text,text);
+    assert.equal(r.snapshot().markers[0].stop.offset,21);
+    at(11);r.setPlayback({playing:true,speed:1});
+    assert.equal(r.snapshot().okMs,1000);
+});
+
+test('same position and forward moves into unread content never deduct automatically', () => {
+    let now=0;const text='abcdefghij';
+    const r=createTakeRecorder({now:()=>now});
+    const at=offset=>r.observe({offset,hash:textFingerprint(text)});
+    r.start({text});at(0);r.setPlayback({playing:true,speed:1});
+    now=1000;at(4);r.setPlayback({playing:false,speed:1});
+    at(4);r.setPlayback({playing:true,speed:1});
+    assert.equal(r.snapshot().okMs,1000);
+    now=2000;r.setPlayback({playing:false,speed:1});
+    at(8);r.setPlayback({playing:true,speed:1});
+    assert.equal(r.snapshot().okMs,2000);
+    assert.equal(r.snapshot().markers.filter(m=>m.replacement).length,0);
+});

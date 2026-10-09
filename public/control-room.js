@@ -40,6 +40,7 @@ const directorRoomStyles = `
 .room-actions { display:grid; grid-template-columns:1fr 1fr; }
 .room-actions[hidden] { display:none; }
 .room-actions button { width:100%; min-width:0; font-size:12px; }
+.room-actions #room-reset { grid-column:1 / -1; }
 .room-note { line-height:17px; }
 #room-demo-note { min-height:34px; }
 .room-history { margin-top:12px; border-top:1px solid #35404b; padding-top:8px; font-size:11px; color:#9eacba; }
@@ -59,6 +60,15 @@ const directorRoomStyles = `
 .timeline-thumb { position:absolute; left:-3px; top:0; width:10px; height:20px; border-radius:5px; background:#00e5ff; box-shadow:0 0 8px #00e5ff40; }
 .timeline-label { position:absolute; right:0; font:9px/12px Consolas,monospace; color:#8998a6; }
 .timeline-label:last-child { bottom:0; }
+.script-stamps { position:fixed; inset:0; z-index:101; pointer-events:none; }
+.script-stamp { position:absolute; min-width:28px; padding:4px 6px; border:1px solid #00e5ff80; border-radius:5px; background:#102b32; color:#8ff5ff; font:700 12px/16px Consolas,monospace; transform:translateY(-50%); }
+.script-stamp.is-replacement { background:#401c23; color:#ff9aa6; border-color:#ff5969; }
+.script-stamp.is-excluded { background:#20252b; color:#8894a0; border-color:#56616b; }
+.script-stamp.is-edit { background:#36291a; color:#f1c98e; border-color:#bd8c43; }
+.timeline-markers { position:absolute; inset:0; }
+.timeline-marker { position:absolute; left:-4px; width:12px; height:3px; background:#ff5969; transform:translateY(-50%); }
+.timeline-marker.is-excluded { background:#65727e; }
+.timeline-marker.is-edit { background:#e6b568; }
 `;
 
 const directorRoomMarkup = `
@@ -79,15 +89,9 @@ const directorRoomMarkup = `
         <div class="room-actions">
             <button id="room-start" type="button">기록 시작</button>
             <button id="room-end" type="button" disabled>기록 종료</button>
-            <button id="room-reread" type="button" disabled>여기부터 다시 읽기</button>
             <button id="room-export" type="button" disabled>기록 내보내기</button>
-            <button id="room-undo" type="button" disabled>마지막 교체 취소</button>
+            <button id="room-undo" type="button" disabled>구간 교체 되돌리기</button>
             <button id="room-reset" type="button" title="이전 기록 보관 · 시간과 테이크 초기화 · 대본과 위치 유지">세션 초기화</button>
-        </div>
-        <div id="room-reread-preview" class="room-preview" hidden></div>
-        <div id="room-confirm-actions" class="room-actions" hidden>
-            <button id="room-confirm" type="button">재독 확정</button>
-            <button id="room-cancel" type="button">준비 취소</button>
         </div>
         <div id="room-demo-note" class="room-note" role="status">Space로 재생과 기록을 시작하세요.</div>
         <div class="room-history" id="room-history">종료된 테이크 없음</div>
@@ -96,9 +100,9 @@ const directorRoomMarkup = `
 </section>
 <aside id="script-timeline" class="script-timeline" role="progressbar" aria-label="대본 현재 위치" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
     <span class="timeline-label">0%</span>
-    <div class="timeline-track"><div class="timeline-fill"></div><div class="timeline-thumb"></div></div>
+    <div class="timeline-track"><div class="timeline-fill"></div><div class="timeline-thumb"></div><div class="timeline-markers"></div></div>
     <span class="timeline-label">100%</span>
-</aside>`;
+</aside><div id="script-stamps" class="script-stamps" aria-label="낭독 및 수정 스탬프"></div>`;
 
 function setupDirectorRoom() {
     const room = document.getElementById('control-room');
@@ -202,12 +206,8 @@ function setupDirectorRoom() {
         document.getElementById('room-summary-time').textContent = recording;
         document.getElementById('room-summary-ok').textContent = reading;
         document.getElementById('room-ok-estimate').textContent = format(state.okMs);
-        document.getElementById('room-reread').disabled = !state.recording || !state.positionKnown;
+        renderDirectorMarkers(state.markers || [],state.scriptHash);
         document.getElementById('room-undo').disabled = !state.canUndo;
-        const preview = document.getElementById('room-reread-preview');
-        preview.hidden = !state.pending;
-        preview.textContent = state.pending ? '중앙 위치: ' + state.pending.context + ' · 제외 예상 ' + format(state.pending.removedMs) + (state.pending.estimated ? ' (위치 보간)' : '') : '';
-        document.getElementById('room-confirm-actions').hidden = !state.pending;
         document.getElementById('room-start').disabled = state.recording;
         document.getElementById('room-end').disabled = !state.recording;
         document.getElementById('room-export').disabled = !state.hasRecords;
@@ -228,9 +228,6 @@ function setupDirectorRoom() {
     document.getElementById('room-end').addEventListener('click', () => send('takeEnd'));
     document.getElementById('room-reset').addEventListener('click', () => send('takeReset'));
     document.getElementById('room-export').addEventListener('click', () => send('takeExport'));
-    document.getElementById('room-reread').addEventListener('click', () => { captureTakePosition(); send('takePrepare'); });
-    document.getElementById('room-confirm').addEventListener('click', () => send('takeConfirm'));
-    document.getElementById('room-cancel').addEventListener('click', () => send('takeCancel'));
     document.getElementById('room-undo').addEventListener('click', () => send('takeUndo'));
     addEventListener('message', event => {
         if (event.source === window.opener && event.data?.cmd === 'takeState') renderTake(event.data.val);
