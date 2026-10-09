@@ -16,18 +16,25 @@ function createTakeRecorder(options = {}) {
     let segment = null;
     let playback = { playing:false, speed:2 };
     let storageError = '';
+    let position = null;
+    let pending = null;
+    let undo = null;
+    let notice = '';
     const elapsed = () => active ? Math.max(0, clock() - started) : 0;
     function closeSegment(reason) {
         if (!segment || !active) return;
         segment.outMs = elapsed();
         segment.reason = reason;
+        if (position) segment.samples.push({...position, atMs:segment.outMs});
         active.readingMs += Math.max(0, segment.outMs - segment.inMs);
         active.segments.push(segment);
         segment = null;
     }
     function openSegment(anchor) {
         if (active && playback.playing && playback.speed > 0 && !segment) {
-            segment = {inMs:elapsed(), outMs:null, speed:playback.speed, anchor:anchor || null};
+            segment = {inMs:elapsed(), outMs:null, speed:playback.speed, anchor:anchor || null,
+                accepted:true, revision:active.scriptVersions.at(-1).id, samples:[]};
+            if (position) segment.samples.push({...position, atMs:segment.inMs});
         }
     }
     function snapshot() {
@@ -36,6 +43,8 @@ function createTakeRecorder(options = {}) {
         const readingMs = (last?.readingMs || 0) + (active && segment ? Math.max(0, durationMs - segment.inMs) : 0);
         return {
             recording:!!active, number:last?.number || 0, durationMs, readingMs, storageError,
+            okMs:(last?.segments || []).filter(s => s.accepted !== false).reduce((sum,s) => sum + Math.max(0,s.outMs-s.inMs),0) + (segment ? Math.max(0,durationMs-segment.inMs) : 0),
+            pending, canUndo:!!(active && undo), notice, positionKnown:!!position,
             history:takes.filter(t => t !== active).slice(-3).reverse().map(t => ({number:t.number, durationMs:t.durationMs, readingMs:t.readingMs, status:t.status})),
             hasRecords:takes.length > 0
         };
@@ -44,19 +53,21 @@ function createTakeRecorder(options = {}) {
         const state = snapshot();
         const records = takes.map(t => t !== active ? t : ({...t, durationMs:state.durationMs, readingMs:state.readingMs,
             segments:segment ? [...t.segments, {...segment, outMs:state.durationMs, reason:'export-checkpoint'}] : [...t.segments]}));
-        return {formatVersion:1, kind:'teleprompter-elapsed-time', exportedAt:wall(), takes:records};
+        records.forEach(t => { t.okMs = t.segments.filter(s => s.accepted !== false).reduce((sum,s) => sum+Math.max(0,s.outMs-s.inMs),0); });
+        return {formatVersion:2, kind:'teleprompter-elapsed-time', exportedAt:wall(), takes:records};
     }
     function persist() {
         if (!takes.length) return;
         try { save(exportData().takes); storageError = ''; }
         catch (_) { storageError = '자동 저장 실패 · JSON으로 기록을 내보내세요.'; }
     }
-    function start({html = '', anchor = null} = {}) {
+    function start({html = '', text = '', anchor = null} = {}) {
         if (active) return snapshot();
         started = clock();
         active = {id:wall() + '-' + (takes.length + 1), number:Math.max(0, ...takes.map(t => t.number)) + 1,
             startedAt:wall(), endedAt:null, status:'recording', durationMs:0, readingMs:0,
-            scriptHtml:html, segments:[], events:[{type:'start', atMs:0}], reason:null};
+            scriptHtml:html, scriptVersions:[{id:1,html,text,hash:textFingerprint(text)}], segments:[], events:[{type:'start', atMs:0}], reason:null};
+        position = null; pending = null; undo = null; notice = '';
         takes.push(active);
         openSegment(anchor);
         persist();
@@ -71,6 +82,7 @@ function createTakeRecorder(options = {}) {
         active.reason = reason;
         active.events.push({type:'end', atMs:active.durationMs, reason});
         active = null;
+        pending = null; undo = null;
         persist();
         return snapshot();
     }
@@ -78,6 +90,7 @@ function createTakeRecorder(options = {}) {
         if (playback.playing === next.playing && playback.speed === next.speed) return;
         closeSegment('재생 상태 변경');
         playback = {...next};
+        if (playback.playing) pending = null;
         if (active) active.events.push({type:'playback', atMs:elapsed(), ...playback});
         openSegment();
         persist();
@@ -85,11 +98,87 @@ function createTakeRecorder(options = {}) {
     function mark(type, value) {
         if (!active) return;
         closeSegment(type);
+        position = null; pending = null;
         active.events.push({type, atMs:elapsed(), value});
         openSegment(value?.caret || null);
         persist();
     }
+    function setScript(html, text) {
+        if (!active || active.scriptVersions.at(-1).text === text) return;
+        closeSegment('대본 변경');
+        active.scriptVersions.push({id:active.scriptVersions.length+1,html,text,hash:textFingerprint(text)});
+        position = null; pending = null; undo = null;
+        active.events.push({type:'script-change', atMs:elapsed(), revision:active.scriptVersions.at(-1).id});
+        notice = '대본이 변경되었습니다. 이전 버전 구간은 자동 감산하지 않습니다.';
+        openSegment(); persist();
+    }
+    function observe(point) {
+        if (!active) return;
+        const version = active.scriptVersions.at(-1);
+        if (!point || point.hash !== version.hash || !Number.isFinite(point.offset) || point.offset < 0 || point.offset > version.text.length) {
+            position = null; pending = null; return;
+        }
+        if (pending && (point.offset !== pending.offset || version.id !== pending.revision)) pending = null;
+        position = {offset:point.offset, context:version.text.slice(Math.max(0,point.offset-12),point.offset+40), revision:version.id};
+        if (segment) segment.samples.push({...position, atMs:elapsed()});
+    }
+    function prepareReread() {
+        pending = null;
+        if (!active || !position || playback.playing) { notice = '정지 후 중앙의 텍스트 위치를 확인하세요.'; return snapshot(); }
+        for (let index=active.segments.length-1; index>=0; index--) {
+            const s = active.segments[index];
+            if (s.accepted === false || s.revision !== position.revision) continue;
+            const samples = s.samples || [];
+            let cut = null;
+            let estimated = false;
+            for (let i=0;i<samples.length;i++) {
+                const a = samples[i];
+                if (a.offset === position.offset) { cut = a.atMs; break; }
+                const b = samples[i+1];
+                if (b && b.offset > a.offset && position.offset > a.offset && position.offset < b.offset) {
+                    cut = a.atMs + (b.atMs-a.atMs) * (position.offset-a.offset)/(b.offset-a.offset);
+                    estimated = true; break;
+                }
+            }
+            if (cut === null) continue;
+            const removedMs = Math.max(0,s.outMs-cut) + active.segments.slice(index+1).filter(t => t.accepted !== false).reduce((sum,t) => sum+t.outMs-t.inMs,0);
+            pending = {index, atMs:cut, offset:position.offset, revision:position.revision, context:position.context, removedMs, estimated};
+            notice = '제외할 구간을 확인한 뒤 재독 확정을 누르세요.';
+            return snapshot();
+        }
+        notice = '이 위치와 같은 대본 버전의 낭독 기록을 찾지 못했습니다. 기록한 구간으로 이동하세요.';
+        return snapshot();
+    }
+    function confirmReread() {
+        if (!active || !pending || playback.playing) return snapshot();
+        const cut = pending;
+        const before = JSON.parse(JSON.stringify(active.segments));
+        const source = active.segments[cut.index];
+        const boundary = {offset:cut.offset,revision:cut.revision,context:cut.context,atMs:cut.atMs};
+        const kept = {...source, outMs:cut.atMs, samples:[...source.samples.filter(p => p.atMs < cut.atMs),boundary]};
+        const excluded = {...source, inMs:cut.atMs, accepted:false, reason:'재독 교체', samples:[boundary,...source.samples.filter(p => p.atMs > cut.atMs)]};
+        active.segments = [...active.segments.slice(0,cut.index), kept, excluded,
+            ...active.segments.slice(cut.index+1).map(s => ({...s,accepted:false}))];
+        undo = {before, afterCount:active.segments.length};
+        active.events.push({type:'reread-confirm', atMs:elapsed(), ...cut});
+        pending = null; notice = '교체 확정 · 재생을 누르면 이 위치부터 새 구간을 기록합니다.';
+        persist(); return snapshot();
+    }
+    function cancelReread() { pending = null; notice = '재독 준비를 취소했습니다. 기존 기록을 유지합니다.'; return snapshot(); }
+    function undoReread() {
+        if (!active || !undo || playback.playing) return snapshot();
+        const additional = active.segments.slice(undo.afterCount).map(s => ({...s, accepted:false, reason:'교체 취소 후 제외'}));
+        active.segments = [...undo.before, ...additional];
+        active.events.push({type:'reread-undo', atMs:elapsed()});
+        undo = null; pending = null; notice = '마지막 교체를 취소했습니다. 이후 재독 구간은 제외 기록으로 남깁니다.';
+        persist(); return snapshot();
+    }
     persist();
-    return {start, end, setPlayback, mark, snapshot, persist, exportData};
+    return {start, end, setPlayback, mark, snapshot, persist, exportData, setScript, observe, prepareReread, confirmReread, cancelReread, undoReread};
 }
-if (typeof module !== 'undefined') module.exports = {createTakeRecorder};
+function textFingerprint(text) {
+    let hash = 2166136261;
+    for (let i=0;i<text.length;i++) hash = Math.imul(hash ^ text.charCodeAt(i),16777619);
+    return (hash >>> 0).toString(16);
+}
+if (typeof module !== 'undefined') module.exports = {createTakeRecorder,textFingerprint};

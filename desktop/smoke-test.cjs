@@ -85,15 +85,20 @@ async function run({ app, editor, prompts, screen, output }) {
         report.directorOnEditorDisplay = true;
         await waitFor(async () => await first.webContents.executeJavaScript("Math.abs(document.getElementById('control-room').getBoundingClientRect().right - innerWidth + 24) < 1"));
         let beforePanel = await first.webContents.executeJavaScript("JSON.stringify({pos, width:stage.offsetWidth, height:stage.offsetHeight, content:el.offsetHeight})");
+        const mainRow = await first.webContents.executeJavaScript("JSON.stringify(document.querySelector('.playback-main').getBoundingClientRect().toJSON())");
         await first.webContents.executeJavaScript("document.getElementById('room-collapse').click()");
+        assert.equal(await first.webContents.executeJavaScript("JSON.stringify(document.querySelector('.playback-main').getBoundingClientRect().toJSON())"),mainRow);
         assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-details').hidden"), true);
         await first.webContents.executeJavaScript("document.getElementById('room-collapse').click(); document.getElementById('room-start').click()");
+        assert.equal(await first.webContents.executeJavaScript("JSON.stringify(document.querySelector('.playback-main').getBoundingClientRect().toJSON())"),mainRow);
+        assert.equal(await first.webContents.executeJavaScript("[...document.querySelectorAll('.control-icon')].every(icon=>{const a=icon.getBoundingClientRect(),b=icon.parentElement.getBoundingClientRect();return Math.abs(a.left+a.width/2-b.left-b.width/2)<0.1 && Math.abs(a.top+a.height/2-b.top-b.height/2)<0.1})"),true);
         await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().recording'));
         await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().durationMs >= 1000'));
         assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs'), 0);
         const controlSizes = await first.webContents.executeJavaScript("JSON.stringify([...document.querySelectorAll('.playback-main button, #room-collapse, #playbackStatus')].map(el => {const r=el.getBoundingClientRect(); return [r.width,r.height,getComputedStyle(el).fontSize]}))");
         await first.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
         await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs >= 300'));
+        assert.equal(await first.webContents.executeJavaScript("(() => {const i=document.querySelector('#playbackToggle .icon-pause');if(!i)return false;const a=getComputedStyle(i,'::before'),b=getComputedStyle(i,'::after');return a.width==='3px'&&b.width==='3px'&&a.height==='14px'&&b.height==='14px'&&a.top==='2px'&&b.top==='2px'&&a.left==='4px'&&b.right==='4px';})()"),true);
         await first.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
         await waitFor(async () => await first.webContents.executeJavaScript('!playing'));
         const pausedReading = await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs');
@@ -101,7 +106,16 @@ async function run({ app, editor, prompts, screen, output }) {
         await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().durationMs >= ' + (pausedAt + 350)));
         assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs'), pausedReading);
         assert.equal(await first.webContents.executeJavaScript("JSON.stringify([...document.querySelectorAll('.playback-main button, #room-collapse, #playbackStatus')].map(el => {const r=el.getBoundingClientRect(); return [r.width,r.height,getComputedStyle(el).fontSize]}))"), controlSizes);
-        assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-reread').disabled"), true);
+        await first.webContents.executeJavaScript('captureTakePosition()');
+        await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().positionKnown'));
+        await first.webContents.executeJavaScript("document.getElementById('room-reread').click()");
+        await waitFor(async () => await editor.webContents.executeJavaScript('!!takeRecorder.snapshot().pending'));
+        await first.webContents.executeJavaScript("document.getElementById('room-confirm').click()");
+        await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().canUndo'));
+        await first.webContents.executeJavaScript("document.getElementById('room-undo').click()");
+        await waitFor(async () => await editor.webContents.executeJavaScript('!takeRecorder.snapshot().canUndo'));
+        report.rereadConfirmAndUndo = true;
+        report.drawnIconsCenteredAndStableRow = true;
         await first.webContents.executeJavaScript("document.getElementById('room-end').click()");
         await waitFor(async () => await editor.webContents.executeJavaScript('!takeRecorder.snapshot().recording'));
         assert.equal(await editor.webContents.executeJavaScript("takeRecorder.exportData().takes.at(-1).status"), 'ended');
@@ -115,7 +129,7 @@ async function run({ app, editor, prompts, screen, output }) {
         await first.webContents.executeJavaScript("document.getElementById('room-export').click()");
         assert.equal(await downloadDone, 'completed');
         const exported = JSON.parse(fs.readFileSync(exportPath, 'utf8'));
-        assert.equal(exported.formatVersion, 1);
+        assert.equal(exported.formatVersion, 2);
         assert.equal(exported.takes.at(-1).status, 'ended');
         assert.ok(exported.takes.at(-1).readingMs > 0);
         report.takeJsonExport = true;
@@ -138,6 +152,27 @@ async function run({ app, editor, prompts, screen, output }) {
         assert.equal(await first.webContents.executeJavaScript("JSON.stringify({pos, width:stage.offsetWidth, height:stage.offsetHeight, content:el.offsetHeight})"), beforePanel);
         first.setBounds(originalBounds);
         await waitFor(async () => await first.webContents.executeJavaScript('innerWidth === ' + originalBounds.width));
+        await first.webContents.executeJavaScript("document.getElementById('room-collapse').click()");
+        const bottomHandle = await first.webContents.executeJavaScript("(() => {const r=document.getElementById('room-handle').getBoundingClientRect();return {x:r.left+30,y:r.top+12};})()");
+        const bottomY = originalBounds.height-215;
+        first.webContents.debugger.attach('1.3');
+        try {
+            for (const [type,y,buttons] of [['mousePressed',bottomHandle.y,1],['mouseMoved',bottomY,1],['mouseReleased',bottomY,0]]) {
+                await first.webContents.debugger.sendCommand('Input.dispatchMouseEvent',{type,x:bottomHandle.x,y,button:'left',buttons,clickCount:1});
+            }
+        } finally {first.webContents.debugger.detach();}
+        const bottomRow = await first.webContents.executeJavaScript("JSON.stringify(document.querySelector('.playback-main').getBoundingClientRect().toJSON())");
+        await first.webContents.executeJavaScript("document.getElementById('room-collapse').click()");
+        assert.equal(await first.webContents.executeJavaScript("JSON.stringify(document.querySelector('.playback-main').getBoundingClientRect().toJSON())"),bottomRow);
+        assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-details').scrollHeight > document.getElementById('room-details').clientHeight"),true);
+        // Return the panel to the earlier position for the preview and remaining drag checks.
+        first.webContents.debugger.attach('1.3');
+        try {
+            for (const [type,y,buttons] of [['mousePressed',bottomY,1],['mouseMoved',bottomHandle.y,1],['mouseReleased',bottomHandle.y,0]]) {
+                await first.webContents.debugger.sendCommand('Input.dispatchMouseEvent',{type,x:bottomHandle.x,y,button:'left',buttons,clickCount:1});
+            }
+        } finally {first.webContents.debugger.detach();}
+        report.expandNearBottomKeepsRow = true;
         const preview = await first.webContents.capturePage();
         fs.writeFileSync(output.replace(/\.json$/, '-control-room.png'), preview.toPNG());
         report.directorRoom = true;

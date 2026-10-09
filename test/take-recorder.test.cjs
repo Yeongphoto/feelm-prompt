@@ -1,6 +1,6 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {createTakeRecorder} = require('../public/take-recorder.js');
+const {createTakeRecorder,textFingerprint} = require('../public/take-recorder.js');
 
 test('recording continues through pauses, zero speed and reverse; forward intervals accumulate', () => {
     let now = 0;
@@ -57,4 +57,46 @@ test('failed local storage is reported while export and clocks continue', () => 
     recorder.persist();
     assert.ok(recorder.snapshot().storageError);
     assert.equal(recorder.exportData().takes[0].durationMs, 500);
+});
+
+test('reread confirmation reduces OK duration, preserves elapsed time and supports undo', () => {
+    let now = 0;
+    const recorder = createTakeRecorder({now:() => now});
+    const text = 'a'.repeat(100);
+    const point = offset => recorder.observe({offset,hash:textFingerprint(text)});
+    recorder.start({text}); point(0);
+    recorder.setPlayback({playing:true,speed:1});
+    now=20000; point(20);
+    now=30000; point(30);
+    recorder.setPlayback({playing:false,speed:1});
+    recorder.mark('dragPosition'); point(20);
+    assert.equal(recorder.snapshot().okMs,30000);
+    assert.equal(recorder.prepareReread().pending.removedMs,10000);
+    recorder.cancelReread(); assert.equal(recorder.snapshot().okMs,30000);
+    recorder.prepareReread(); recorder.confirmReread();
+    assert.equal(recorder.snapshot().okMs,20000);
+    recorder.setPlayback({playing:true,speed:1});
+    now=45000; point(35);
+    recorder.setPlayback({playing:false,speed:1});
+    assert.equal(recorder.snapshot().okMs,35000);
+    assert.equal(recorder.snapshot().readingMs,45000);
+    recorder.undoReread();
+    assert.equal(recorder.snapshot().okMs,30000);
+    assert.equal(recorder.exportData().takes[0].okMs,30000);
+    assert.equal(recorder.snapshot().durationMs,45000);
+});
+
+test('interpolated cuts retain boundary samples and mismatched revisions cannot deduct', () => {
+    let now=0;
+    const r=createTakeRecorder({now:()=>now});
+    const text='0123456789'.repeat(10);
+    const observe=offset=>r.observe({offset,hash:textFingerprint(text)});
+    r.start({text}); observe(0); r.setPlayback({playing:true,speed:1});
+    now=10000; observe(10); r.setPlayback({playing:false,speed:1}); observe(5);
+    assert.equal(r.prepareReread().pending.atMs,5000);
+    r.confirmReread(); assert.equal(r.snapshot().okMs,5000);
+    assert.equal(r.prepareReread().pending.atMs,5000);
+    r.setScript('new','new'); observe(5);
+    assert.equal(r.prepareReread().pending,null);
+    assert.equal(r.snapshot().okMs,5000);
 });

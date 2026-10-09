@@ -19,12 +19,23 @@ const directorRoomStyles = `
 .room-actions button { flex:1; white-space:nowrap; }
 .room-hint { margin-top:12px; color:#8b99a8; font-size:11px; text-align:right; }
 .room-collapsed .room-details { display:none; }
-.room-collapsed .playback-main { padding:10px 0 4px; }
-.room-collapsed .room-summary { margin:8px 0 0; }
+.playback-controller { display:flex; flex-direction:column; overflow:hidden; }
+.room-header, .playback-controller > .room-note, .playback-main, .room-summary { flex-shrink:0; }
+.room-details { min-height:0; overflow:auto; }
+.control-icon { display:block; position:relative; width:18px; height:18px; flex:0 0 18px; }
+.control-icon::before, .control-icon::after { content:''; position:absolute; background:currentColor; }
+.icon-play::before { width:12px; height:14px; left:3px; top:2px; clip-path:polygon(0 0,100% 50%,0 100%); }
+.icon-pause::before, .icon-pause::after { width:3px; height:14px; top:2px; border-radius:1px; }
+.icon-pause::before { left:4px; } .icon-pause::after { right:4px; }
+.icon-minus::before, .icon-plus::before { width:14px; height:2px; top:8px; left:2px; border-radius:1px; }
+.icon-plus::after { width:2px; height:14px; top:2px; left:8px; border-radius:1px; }
+.room-preview { font-size:11px; line-height:17px; color:#f1c98e; max-height:86px; overflow:auto; margin-top:8px; }
+.room-preview[hidden] { display:none; }
 .room-summary { display:grid; grid-template-columns:1fr; min-height:36px; }
 .room-time strong, .room-summary b { font-family:Consolas,monospace; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .room-time strong { display:block; font-size:20px; line-height:26px; }
 .room-actions { display:grid; grid-template-columns:1fr 1fr; }
+.room-actions[hidden] { display:none; }
 .room-actions button { width:100%; min-width:0; font-size:12px; }
 .room-note { line-height:17px; }
 #room-demo-note { min-height:34px; }
@@ -36,14 +47,14 @@ const directorRoomMarkup = `
 <section id="control-room" class="playback-controller" aria-label="감독 컨트롤룸">
     <div class="room-header" id="room-handle">
         <span class="room-title">MONITOR 1 · 컨트롤룸</span>
-        <button id="room-collapse" type="button" aria-expanded="true" aria-controls="room-details" aria-label="컨트롤룸 접기">−</button>
+        <button id="room-collapse" type="button" aria-expanded="true" aria-controls="room-details" aria-label="컨트롤룸 접기"><span class="control-icon icon-minus" aria-hidden="true"></span></button>
     </div>
     <div class="room-note">촬영 경과 기준 · 카메라 TC와 별도</div>
     <div class="playback-main">
-        <button id="playbackToggle" type="button" data-command="toggle" aria-label="재생" title="Space">▶</button>
-        <button type="button" data-command="speedDown" aria-label="속도 낮추기" title="← 속도 낮추기">−</button>
+        <button id="playbackToggle" type="button" data-command="toggle" aria-label="재생" title="Space"><span class="control-icon icon-play" aria-hidden="true"></span></button>
+        <button type="button" data-command="speedDown" aria-label="속도 낮추기" title="← 속도 낮추기"><span class="control-icon icon-minus" aria-hidden="true"></span></button>
         <span id="playbackStatus" role="status" aria-live="polite"><strong id="playbackSpeed">2.0</strong></span>
-        <button type="button" data-command="speedUp" aria-label="속도 높이기" title="→ 속도 높이기">＋</button>
+        <button type="button" data-command="speedUp" aria-label="속도 높이기" title="→ 속도 높이기"><span class="control-icon icon-plus" aria-hidden="true"></span></button>
     </div>
     <div class="room-summary"><span id="room-take-status" role="status">TAKE 00 · 대기</span><span>촬영 <b id="room-summary-time">00:00:00</b> · 낭독 <b id="room-summary-ok">00:00:00</b></span></div>
     <div class="room-details" id="room-details">
@@ -51,12 +62,18 @@ const directorRoomMarkup = `
             <div class="room-time"><span>촬영 경과</span><strong id="room-record-time">00:00:00</strong></div>
             <div class="room-time"><span>누적 낭독</span><strong id="room-ok-time">00:00:00</strong></div>
         </div>
-        <div class="room-note">OK컷 감산은 다음 단계 · 역재생은 낭독에서 제외</div>
+        <div class="room-note">OK컷 예상 <b id="room-ok-estimate">00:00:00</b> · 역재생은 낭독에서 제외</div>
         <div class="room-actions">
             <button id="room-start" type="button">테이크 시작</button>
             <button id="room-end" type="button" disabled>종료</button>
-            <button id="room-reread" type="button" disabled title="재독 구간 감산은 다음 단계에 연결합니다.">재독 감산 준비중</button>
+            <button id="room-reread" type="button" disabled>여기부터 다시 읽기</button>
             <button id="room-export" type="button" disabled>기록 내보내기</button>
+            <button id="room-undo" type="button" disabled>마지막 교체 취소</button>
+        </div>
+        <div id="room-reread-preview" class="room-preview" hidden></div>
+        <div id="room-confirm-actions" class="room-actions" hidden>
+            <button id="room-confirm" type="button">재독 확정</button>
+            <button id="room-cancel" type="button">준비 취소</button>
         </div>
         <div id="room-demo-note" class="room-note" role="status">카메라 녹화와 함께 테이크 시작을 누르세요.</div>
         <div class="room-history" id="room-history">종료된 테이크 없음</div>
@@ -81,11 +98,14 @@ function setupDirectorRoom() {
         document.getElementById('room-details').hidden = layout.collapsed;
         if (!userPosition) layout.x = innerWidth - room.offsetWidth - 24;
         layout.x = Math.max(8, Math.min(layout.x, innerWidth - room.offsetWidth - 8));
-        layout.y = Math.max(8, Math.min(layout.y, innerHeight - room.offsetHeight - 8));
+        const summary = room.querySelector('.room-summary');
+        const anchorHeight = summary.offsetTop + summary.offsetHeight + 14;
+        layout.y = Math.max(8, Math.min(layout.y, innerHeight - anchorHeight - 8));
+        room.style.maxHeight = Math.max(anchorHeight, innerHeight - layout.y - 8) + 'px';
         room.style.left = layout.x + 'px';
         room.style.top = layout.y + 'px';
         room.style.right = 'auto';
-        collapse.textContent = layout.collapsed ? '＋' : '−';
+        collapse.querySelector('.control-icon').className = 'control-icon ' + (layout.collapsed ? 'icon-plus' : 'icon-minus');
         collapse.setAttribute('aria-expanded', String(!layout.collapsed));
         collapse.setAttribute('aria-label', layout.collapsed ? '컨트롤룸 펼치기' : '컨트롤룸 접기');
     }
@@ -130,10 +150,17 @@ function setupDirectorRoom() {
         document.getElementById('room-summary-time').textContent = recording;
         document.getElementById('room-ok-time').textContent = reading;
         document.getElementById('room-summary-ok').textContent = reading;
+        document.getElementById('room-ok-estimate').textContent = format(state.okMs);
+        document.getElementById('room-reread').disabled = !state.recording || !state.positionKnown;
+        document.getElementById('room-undo').disabled = !state.canUndo;
+        const preview = document.getElementById('room-reread-preview');
+        preview.hidden = !state.pending;
+        preview.textContent = state.pending ? '중앙 위치: ' + state.pending.context + ' · 제외 예상 ' + format(state.pending.removedMs) + (state.pending.estimated ? ' (위치 보간)' : '') : '';
+        document.getElementById('room-confirm-actions').hidden = !state.pending;
         document.getElementById('room-start').disabled = state.recording;
         document.getElementById('room-end').disabled = !state.recording;
         document.getElementById('room-export').disabled = !state.hasRecords;
-        document.getElementById('room-demo-note').textContent = state.storageError || (state.recording ? '프롬프트를 멈춰도 촬영 경과는 계속 누적됩니다.' : '로컬 자동 저장 · JSON으로 백업할 수 있습니다.');
+        document.getElementById('room-demo-note').textContent = state.storageError || state.notice || (state.recording ? '프롬프트를 멈춰도 촬영 경과는 계속 누적됩니다.' : '로컬 자동 저장 · JSON으로 백업할 수 있습니다.');
         const history = document.getElementById('room-history');
         history.replaceChildren();
         if (!state.history.length) history.textContent = '종료된 테이크 없음';
@@ -149,6 +176,10 @@ function setupDirectorRoom() {
     document.getElementById('room-start').addEventListener('click', () => send('takeStart'));
     document.getElementById('room-end').addEventListener('click', () => send('takeEnd'));
     document.getElementById('room-export').addEventListener('click', () => send('takeExport'));
+    document.getElementById('room-reread').addEventListener('click', () => { captureTakePosition(); send('takePrepare'); });
+    document.getElementById('room-confirm').addEventListener('click', () => send('takeConfirm'));
+    document.getElementById('room-cancel').addEventListener('click', () => send('takeCancel'));
+    document.getElementById('room-undo').addEventListener('click', () => send('takeUndo'));
     addEventListener('message', event => {
         if (event.source === window.opener && event.data?.cmd === 'takeState') renderTake(event.data.val);
     });

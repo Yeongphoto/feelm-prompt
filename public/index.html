@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5.005</title>
+<title>INVIDE TELEPROMPT 1.5.006</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -224,7 +224,7 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5.005</span>
+        <span class="ver">Editor Ver 1.5.006</span>
     </header>
 
     <div class="editor-card">
@@ -555,7 +555,7 @@ async function startPrompter() {
     const margin = isNaN(marginVal) ? 10 : marginVal;
     
     const rawContent = document.getElementById('scriptInput').innerHTML;
-    const safeContent = rawContent.replace(/`/g, '\\`').replace(/\$/g, '\\$').replace(/<\/script>/gi, '<\\/script>');
+    const safeContent = rawContent.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
     
     const startRatio = currentEditorRatio;
     const startCaret = JSON.stringify(currentCaret);
@@ -614,7 +614,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.5.005</title>
+    <title>VI MONITOR ${mon.id} — 1.5.006</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
@@ -741,7 +741,7 @@ async function startPrompter() {
             status.setAttribute('aria-label', label + ', 속도 ' + speed.toFixed(1));
             status.dataset.playing = String(playing);
             const toggle = document.getElementById('playbackToggle');
-            toggle.textContent = playing ? 'Ⅱ' : '▶';
+            toggle.querySelector('.control-icon').className = 'control-icon ' + (playing ? 'icon-pause' : 'icon-play');
             toggle.setAttribute('aria-label', playing ? '일시정지' : '재생');
             document.getElementById('playbackSpeed').textContent = speed.toFixed(1);
         }
@@ -753,6 +753,34 @@ async function startPrompter() {
         });
         renderPlaybackController();
 
+        const textFingerprint = ${textFingerprint.toString()};
+        function captureTakePosition() {
+            if (${mon.id} !== 1 || !window.opener) return;
+            const bounds = stage.getBoundingClientRect();
+            const scale = bounds.width / 1920;
+            const y = bounds.top + 540 * scale;
+            let point = null;
+            for (const fraction of [0.08, 0.16, 0.3, 0.5]) {
+                const x = bounds.left + bounds.width * fraction;
+                if (!el.contains(document.elementFromPoint(x,y))) continue;
+                const range = document.caretRangeFromPoint(x,y);
+                if (!range || range.startContainer.nodeType !== 3 || !el.contains(range.startContainer)) continue;
+                const node = range.startContainer;
+                if (!node.textContent.trim()) continue;
+                const glyph = document.createRange();
+                const index = Math.min(range.startOffset, node.length - 1);
+                glyph.setStart(node,index); glyph.setEnd(node,index+1);
+                const rect = glyph.getBoundingClientRect();
+                if (y < rect.top-4*scale || y > rect.bottom+4*scale) continue;
+                let offset = range.startOffset;
+                const walker = document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+                while (walker.nextNode() && walker.currentNode !== node) offset += walker.currentNode.length;
+                point = {offset,hash:textFingerprint(el.textContent)};
+                break;
+            }
+            window.opener.postMessage({cmd:'takePosition',val:point},'*');
+        }
+        if (${mon.id} === 1) setInterval(captureTakePosition,100);
         (${setupDirectorRoom.toString()})();
         let drag = null;
         function sendDragCommand(cmd, val) {
@@ -922,6 +950,10 @@ function requestPrompterFullscreen() {
 }
 
 function broadcastCommand(cmd, val = null) {
+    if (cmd === 'syncCaret') {
+        const input = document.getElementById('scriptInput');
+        takeRecorder.setScript(input.innerHTML,input.textContent);
+    }
     if (['syncCaret', 'dragPosition', 'stepUp', 'stepDown'].includes(cmd)) takeRecorder.mark(cmd, cmd === 'syncCaret' ? {caret:val?.caret} : val);
     childWindows = childWindows.filter(win => !win.closed);
     if (['toggle', 'speedUp', 'speedDown', 'setPlaying'].includes(cmd)) {
@@ -967,9 +999,18 @@ document.addEventListener("keydown", (e) => {
 
 window.addEventListener("message", (e) => {
     if (childWindows.includes(e.source) && e.data && e.data.cmd) {
-        if (['takeStart', 'takeEnd', 'takeExport', 'takeStateRequest'].includes(e.data.cmd)) {
+        if (['takeStart', 'takeEnd', 'takeExport', 'takeStateRequest', 'takePosition', 'takePrepare', 'takeConfirm', 'takeCancel', 'takeUndo'].includes(e.data.cmd)) {
             if (e.source.name !== 'VI_MONITOR_1') return;
-            if (e.data.cmd === 'takeStart') takeRecorder.start({html:document.getElementById('scriptInput').innerHTML, anchor:currentCaret});
+            if (e.data.cmd === 'takeStart') {
+                const input = document.getElementById('scriptInput');
+                takeRecorder.start({html:input.innerHTML,text:input.textContent,anchor:currentCaret});
+            }
+            if (e.data.cmd === 'takePosition') { takeRecorder.observe(e.data.val); return; }
+            if (['takePrepare','takeConfirm','takeUndo'].includes(e.data.cmd)) broadcastCommand('setPlaying',false);
+            if (e.data.cmd === 'takePrepare') takeRecorder.prepareReread();
+            if (e.data.cmd === 'takeConfirm') takeRecorder.confirmReread();
+            if (e.data.cmd === 'takeCancel') takeRecorder.cancelReread();
+            if (e.data.cmd === 'takeUndo') takeRecorder.undoReread();
             if (e.data.cmd === 'takeEnd') takeRecorder.end();
             if (e.data.cmd === 'takeExport') exportTakeRecords();
             publishTakeState();
