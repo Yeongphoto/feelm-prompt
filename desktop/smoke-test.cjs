@@ -14,6 +14,7 @@ async function run({ app, editor, prompts, screen, output }) {
     try {
         const count = Math.min(3, report.displays);
         await editor.webContents.executeJavaScript(`(() => {
+            localStorage.removeItem('invide.control-room.layout.v1');
             const input = document.getElementById('scriptInput');
             input.innerHTML = '<div>' + 'Wrapping text changes between editor and output. '.repeat(35) + '</div><div><b id="caret-target" style="font:bold 12px Georgia;color:rgb(255, 0, 0)">Cursor target</b><br>Next line</div>';
             input.focus();
@@ -80,6 +81,35 @@ async function run({ app, editor, prompts, screen, output }) {
         }));
         assert.equal(await editor.webContents.executeJavaScript("document.querySelector('.playback-controller') === null"), true);
         const first = [...prompts.keys()][0];
+        await waitFor(async () => await first.webContents.executeJavaScript("Math.abs(document.getElementById('control-room').getBoundingClientRect().right - innerWidth + 24) < 1"));
+        const beforePanel = await first.webContents.executeJavaScript("JSON.stringify({pos, width:stage.offsetWidth, height:stage.offsetHeight, content:el.offsetHeight})");
+        await first.webContents.executeJavaScript("document.getElementById('room-collapse').click()");
+        assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-details').hidden"), true);
+        await first.webContents.executeJavaScript("document.getElementById('room-collapse').click(); document.getElementById('room-start').click(); document.getElementById('room-reread').click()");
+        assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-ok-time').textContent"), '00:00:20');
+        await first.webContents.executeJavaScript("document.getElementById('room-end').click()");
+        const handle = await first.webContents.executeJavaScript("(() => { const r=document.getElementById('room-handle').getBoundingClientRect(); return {x:r.left + 30,y:r.top + 12}; })()");
+        const panelDx = handle.x > 240 ? -180 : 180;
+        first.webContents.debugger.attach('1.3');
+        try {
+            await first.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {type:'mousePressed', x:handle.x, y:handle.y, button:'left', buttons:1, clickCount:1});
+            await first.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {type:'mouseMoved', x:handle.x+panelDx, y:handle.y+100, button:'left', buttons:1});
+            await first.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {type:'mouseReleased', x:handle.x+panelDx, y:handle.y+100, button:'left', buttons:0, clickCount:1});
+        } finally { first.webContents.debugger.detach(); }
+        const moved = await first.webContents.executeJavaScript("document.getElementById('room-handle').getBoundingClientRect().left");
+        assert.ok(Math.abs(moved - (handle.x - 30 + panelDx)) < 1, JSON.stringify({moved,handle,panelDx}));
+        assert.equal(await first.webContents.executeJavaScript("JSON.stringify({pos, width:stage.offsetWidth, height:stage.offsetHeight, content:el.offsetHeight})"), beforePanel);
+        const originalBounds = first.getBounds();
+        first.setBounds({...originalBounds, width:1024, height:768});
+        await waitFor(async () => await first.webContents.executeJavaScript("(() => {const r=document.getElementById('control-room').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;})()"));
+        assert.equal(await first.webContents.executeJavaScript("JSON.stringify({pos, width:stage.offsetWidth, height:stage.offsetHeight, content:el.offsetHeight})"), beforePanel);
+        first.setBounds(originalBounds);
+        await waitFor(async () => await first.webContents.executeJavaScript('innerWidth === ' + originalBounds.width));
+        const preview = await first.webContents.capturePage();
+        fs.writeFileSync(output.replace(/\.json$/, '-control-room.png'), preview.toPNG());
+        report.directorRoomDummy = true;
+        report.panelDragCollapseAndResize = true;
+
         await first.webContents.executeJavaScript("document.querySelector('[data-command=speedUp]').click()");
         await waitFor(async () => (await Promise.all([...prompts.keys()].map(win =>
             win.webContents.executeJavaScript('speed === 2.5')))).every(Boolean));
@@ -87,10 +117,10 @@ async function run({ app, editor, prompts, screen, output }) {
         await waitFor(async () => (await Promise.all([...prompts.keys()].map(win =>
             win.webContents.executeJavaScript('playing')))).every(Boolean));
         for (const win of prompts.keys()) {
-            assert.equal(await win.webContents.executeJavaScript("document.getElementById('playbackSpeed').textContent"), '2.5');
-            assert.equal(await win.webContents.executeJavaScript("document.getElementById('playbackStatus').dataset.playing"), 'true');
+            assert.equal(await win.webContents.executeJavaScript('speed'), 2.5);
+            assert.equal(await win.webContents.executeJavaScript("!!document.getElementById('control-room')"), win.promptId === 1);
         }
-        await [...prompts.keys()].at(-1).webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
+        await first.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
         await waitFor(async () => (await Promise.all([...prompts.keys()].map(win =>
             win.webContents.executeJavaScript('!playing')))).every(Boolean));
         report.playbackControls = true;

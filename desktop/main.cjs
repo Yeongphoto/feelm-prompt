@@ -6,6 +6,7 @@ let editor;
 let session = 0;
 const prompts = new Map();
 const smokeOutput = process.argv.find(arg => arg.startsWith('--smoke-test='))?.slice('--smoke-test='.length);
+if (smokeOutput) app.setPath('userData', path.join(path.dirname(smokeOutput), 'smoke-profile'));
 
 function closeSession(sessionId) {
     for (const [win, id] of [...prompts]) {

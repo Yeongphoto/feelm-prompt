@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5.002</title>
+<title>INVIDE TELEPROMPT 1.5.003</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -224,7 +224,7 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5.002</span>
+        <span class="ver">Editor Ver 1.5.003</span>
     </header>
 
     <div class="editor-card">
@@ -295,11 +295,11 @@
             <div class="mon-panel">
                 <div class="mon-header">
                     <input type="checkbox" id="useMon1" checked>
-                    <strong>MONITOR 1 (활성화)</strong>
+                    <strong>MONITOR 1 (감독)</strong>
                 </div>
                 <div class="mon-options">
-                    <label><input type="checkbox" id="m1X" checked> Mirror X (좌우)</label>
-                    <label><input type="checkbox" id="m1Y"> Flip Y (상하)</label>
+                    <label><input type="checkbox" id="m1X" disabled> Mirror X (좌우)</label>
+                    <label><input type="checkbox" id="m1Y" disabled> Flip Y (상하)</label>
                 </div>
             </div>
 
@@ -333,6 +333,7 @@
     </div>
 </div>
 
+<script src="control-room.js"></script>
 <script>
 // ---------------------------------------------
 // [추가] 마우스 우클릭(컨텍스트 메뉴) 방지 잠금
@@ -532,6 +533,12 @@ async function startPrompter() {
     const startRatio = currentEditorRatio;
     const startCaret = JSON.stringify(currentCaret);
 
+    if (!config[0].use) {
+        alert('감독 컨트롤룸을 사용하려면 MONITOR 1을 켜주세요.');
+        return;
+    }
+    config[0].mx = false;
+    config[0].my = false;
     const enabled = config.filter(mon => mon.use);
     if (enabled.length === 0) {
         alert("활성화된 모니터가 없습니다.");
@@ -580,7 +587,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.5.002</title>
+    <title>VI MONITOR ${mon.id} — 1.5.003</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
@@ -608,26 +615,11 @@ async function startPrompter() {
         }
         #guide { position:absolute; top:540px; left:0; width:100%; height:2px; background:rgba(0,229,255,0.4); z-index:100; pointer-events:none; }
         #fullscreen-button { position:fixed; top:68px; right:12px; z-index:101; padding:8px 12px; background:#222; color:white; border:1px solid #666; cursor:pointer; }
-        .playback-controller { position:fixed; top:0; left:0; right:0; z-index:102; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:12px; padding:8px 16px; background:rgba(16,16,16,0.9); border-bottom:1px solid #333; font-size:14px; }
-        .playback-main { grid-column:2; display:flex; align-items:center; gap:10px; }
-        .playback-controller button { min-width:34px; padding:5px 9px; background:#222; color:white; border:1px solid #444; border-radius:6px; cursor:pointer; font-size:16px; }
-        .playback-controller button:focus-visible { outline:2px solid #00e5ff; }
-        #playbackStatus { min-width:46px; text-align:center; }
-        #playbackSpeed { color:#00e5ff; font-size:16px; font-variant-numeric:tabular-nums; }
-        .shortcut-hints { grid-column:3; justify-self:end; color:#999; font-size:11px; white-space:nowrap; }
-        @media (max-width:480px) { .playback-controller { grid-template-columns:1fr; gap:6px; } .playback-main, .shortcut-hints { grid-column:1; justify-self:center; } }
+        ${directorRoomStyles}
     </style>
 </head>
 <body oncontextmenu="return false">
-    <div class="playback-controller" aria-label="재생 컨트롤러">
-        <div class="playback-main">
-            <button id="playbackToggle" type="button" data-command="toggle" aria-label="재생" title="Space">▶</button>
-            <button type="button" data-command="speedDown" aria-label="속도 낮추기" title="← 속도 낮추기">−</button>
-            <span id="playbackStatus" role="status" aria-live="polite"><strong id="playbackSpeed">${playbackState.speed.toFixed(1)}</strong></span>
-            <button type="button" data-command="speedUp" aria-label="속도 높이기" title="→ 속도 높이기">＋</button>
-        </div>
-        <span class="shortcut-hints">↑↓ 줄 이동 · ESC 닫기</span>
-    </div>
+    ${mon.id === 1 ? directorRoomMarkup : ''}
     <div id="stage">
     <div class="flip-container">
         <div id="guide"></div>
@@ -717,6 +709,7 @@ async function startPrompter() {
         }
         function renderPlaybackController() {
             const status = document.getElementById('playbackStatus');
+            if (!status) return;
             const label = playing ? (speed < 0 ? '역재생 중' : '재생 중') : '일시정지';
             status.setAttribute('aria-label', label + ', 속도 ' + speed.toFixed(1));
             status.dataset.playing = String(playing);
@@ -733,6 +726,7 @@ async function startPrompter() {
         });
         renderPlaybackController();
 
+        (${setupDirectorRoom.toString()})();
         let drag = null;
         function sendDragCommand(cmd, val) {
             if (window.opener) window.opener.postMessage({ cmd, val }, '*');
@@ -850,6 +844,7 @@ async function startPrompter() {
 
         window.addEventListener("keydown", function(e) {
             if (e.key === "Escape") { e.preventDefault(); requestCloseAll(); return; }
+            if (e.target.closest && e.target.closest('button, input, select, textarea')) return;
             let cmd = null;
             if (e.code === "Space") { e.preventDefault(); cmd = 'toggle'; }
             else if (e.key === "ArrowRight") { e.preventDefault(); cmd = 'speedUp'; }
