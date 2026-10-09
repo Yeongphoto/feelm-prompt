@@ -84,8 +84,8 @@ MONITOR 1은 START 시 편집기가 있는 화면에 배치됩니다. MONITOR 2�
 
 빌드 결과는 `release/`에 생성됩니다.
 
-- `INVIDE-Teleprompter-1.5.006-x64-Setup.exe`: Windows 설치 프로그램
-- `INVIDE-Teleprompter-1.5.006-x64-Portable.zip`: 압축을 풀고 `INVIDE Teleprompter.exe`를 실행하는 설치 없는 프로그램
+- `INVIDE-Teleprompter-1.5.007-x64-Setup.exe`: Windows 설치 프로그램
+- `INVIDE-Teleprompter-1.5.007-x64-Portable.zip`: 압축을 풀고 `INVIDE Teleprompter.exe`를 실행하는 설치 없는 프로그램
 
 앱에는 HTML이 포함되어 인터넷 없이 실행할 수 있습니다. 웹 업데이트는 `npm run deploy`, 앱 업데이트는 다시 빌드한 실행 파일 배포로 반영합니다. 웹 주소를 Chrome에서 열면 Chrome의 권한 조건이 그대로 적용됩니다. 실행 파일은 현재 코드 서명 인증서 없이 빌드합니다.
 

@@ -18,7 +18,10 @@ const directorRoomStyles = `
 .room-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
 .room-actions button { flex:1; white-space:nowrap; }
 .room-hint { margin-top:12px; color:#8b99a8; font-size:11px; text-align:right; }
-.room-collapsed .room-details { display:none; }
+.room-details[hidden] { display:none; }
+.room-transitioning .room-details { overflow:hidden; }
+.playback-controller button { transition:background-color 140ms ease,border-color 140ms ease; }
+.playback-controller button:hover:not(:disabled) { background:#303b46; border-color:#64788b; }
 .playback-controller { display:flex; flex-direction:column; overflow:hidden; }
 .room-header, .playback-controller > .room-note, .playback-main, .room-summary { flex-shrink:0; }
 .room-details { min-height:0; overflow:auto; }
@@ -86,6 +89,13 @@ function setupDirectorRoom() {
     if (!room) return;
     const handle = document.getElementById('room-handle');
     const collapse = document.getElementById('room-collapse');
+    const details = document.getElementById('room-details');
+    let transition = null;
+    let fade = null;
+    room.addEventListener('pointerdown', event => {
+        if (event.button === 0 && event.target.closest('button')) event.preventDefault();
+    });
+    room.addEventListener('click', event => event.target.closest('button')?.blur());
     const storageKey = 'invide.control-room.layout.v1';
     let userPosition = false;
     let layout = { x:Math.max(16, innerWidth - 364), y:24, collapsed:false };
@@ -95,7 +105,8 @@ function setupDirectorRoom() {
     } catch (_) { /* Layout persistence is optional. */ }
     function fitRoom() {
         room.classList.toggle('room-collapsed', layout.collapsed);
-        document.getElementById('room-details').hidden = layout.collapsed;
+        if (!transition) details.hidden = layout.collapsed;
+        details.inert = layout.collapsed;
         if (!userPosition) layout.x = innerWidth - room.offsetWidth - 24;
         layout.x = Math.max(8, Math.min(layout.x, innerWidth - room.offsetWidth - 8));
         const summary = room.querySelector('.room-summary');
@@ -112,7 +123,32 @@ function setupDirectorRoom() {
     function saveLayout() {
         try { localStorage.setItem(storageKey, JSON.stringify(layout)); } catch (_) {}
     }
-    collapse.addEventListener('click', () => { layout.collapsed = !layout.collapsed; fitRoom(); saveLayout(); });
+    collapse.addEventListener('click', () => {
+        const from = room.getBoundingClientRect().height;
+        const fromOpacity = details.hidden ? 0 : Number(getComputedStyle(details).opacity);
+        transition?.cancel(); fade?.cancel();
+        transition = null;
+        room.style.height = '';
+        layout.collapsed = !layout.collapsed;
+        fitRoom(); saveLayout();
+        const to = room.getBoundingClientRect().height;
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            room.classList.remove('room-transitioning');
+            return;
+        }
+        details.hidden = false;
+        room.style.height = to + 'px';
+        room.classList.add('room-transitioning');
+        transition = room.animate([{height:from+'px'},{height:to+'px'}],{duration:240,easing:'cubic-bezier(.22,1,.36,1)'});
+        fade = details.animate([{opacity:fromOpacity},{opacity:layout.collapsed?0:1}],{duration:180,easing:'ease-out',fill:'both'});
+        transition.onfinish = () => {
+            fade?.cancel();
+            transition = null; fade = null;
+            room.style.height = '';
+            room.classList.remove('room-transitioning');
+            fitRoom();
+        };
+    });
     let moving = null;
     handle.addEventListener('pointerdown', event => {
         if (event.button !== 0 || event.target.closest('button')) return;

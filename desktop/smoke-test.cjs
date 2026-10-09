@@ -88,8 +88,21 @@ async function run({ app, editor, prompts, screen, output }) {
         const mainRow = await first.webContents.executeJavaScript("JSON.stringify(document.querySelector('.playback-main').getBoundingClientRect().toJSON())");
         await first.webContents.executeJavaScript("document.getElementById('room-collapse').click()");
         assert.equal(await first.webContents.executeJavaScript("JSON.stringify(document.querySelector('.playback-main').getBoundingClientRect().toJSON())"),mainRow);
-        assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-details').hidden"), true);
+        await waitFor(async () => await first.webContents.executeJavaScript("document.getElementById('room-details').hidden"));
+        // Real Chromium keyboard events must control playback even if a panel button is focused.
+        await first.webContents.executeJavaScript("document.getElementById('room-collapse').focus()");
+        first.webContents.debugger.attach('1.3');
+        try {
+            for (const type of ['keyDown','keyUp']) await first.webContents.debugger.sendCommand('Input.dispatchKeyEvent',{type,key:' ',code:'Space',windowsVirtualKeyCode:32});
+            await waitFor(async () => await first.webContents.executeJavaScript('playing'));
+            assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-collapse').getAttribute('aria-expanded')"),'false');
+            for (const type of ['keyDown','keyUp']) await first.webContents.debugger.sendCommand('Input.dispatchKeyEvent',{type,key:' ',code:'Space',windowsVirtualKeyCode:32});
+            await waitFor(async () => await first.webContents.executeJavaScript('!playing'));
+        } finally {first.webContents.debugger.detach();}
+        report.spaceAfterPanelButton = true;
         await first.webContents.executeJavaScript("document.getElementById('room-collapse').click(); document.getElementById('room-start').click()");
+        assert.equal(await first.webContents.executeJavaScript("document.activeElement.id === 'room-collapse'"),false);
+        await waitFor(async () => await first.webContents.executeJavaScript("!document.getElementById('control-room').classList.contains('room-transitioning')"));
         assert.equal(await first.webContents.executeJavaScript("JSON.stringify(document.querySelector('.playback-main').getBoundingClientRect().toJSON())"),mainRow);
         assert.equal(await first.webContents.executeJavaScript("[...document.querySelectorAll('.control-icon')].every(icon=>{const a=icon.getBoundingClientRect(),b=icon.parentElement.getBoundingClientRect();return Math.abs(a.left+a.width/2-b.left-b.width/2)<0.1 && Math.abs(a.top+a.height/2-b.top-b.height/2)<0.1})"),true);
         await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().recording'));
@@ -153,6 +166,7 @@ async function run({ app, editor, prompts, screen, output }) {
         first.setBounds(originalBounds);
         await waitFor(async () => await first.webContents.executeJavaScript('innerWidth === ' + originalBounds.width));
         await first.webContents.executeJavaScript("document.getElementById('room-collapse').click()");
+        await waitFor(async () => await first.webContents.executeJavaScript("document.getElementById('room-details').hidden"));
         const bottomHandle = await first.webContents.executeJavaScript("(() => {const r=document.getElementById('room-handle').getBoundingClientRect();return {x:r.left+30,y:r.top+12};})()");
         const bottomY = originalBounds.height-215;
         first.webContents.debugger.attach('1.3');
@@ -164,6 +178,7 @@ async function run({ app, editor, prompts, screen, output }) {
         const bottomRow = await first.webContents.executeJavaScript("JSON.stringify(document.querySelector('.playback-main').getBoundingClientRect().toJSON())");
         await first.webContents.executeJavaScript("document.getElementById('room-collapse').click()");
         assert.equal(await first.webContents.executeJavaScript("JSON.stringify(document.querySelector('.playback-main').getBoundingClientRect().toJSON())"),bottomRow);
+        await waitFor(async () => await first.webContents.executeJavaScript("!document.getElementById('control-room').classList.contains('room-transitioning')"));
         assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-details').scrollHeight > document.getElementById('room-details').clientHeight"),true);
         // Return the panel to the earlier position for the preview and remaining drag checks.
         first.webContents.debugger.attach('1.3');

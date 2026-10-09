@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5.006</title>
+<title>INVIDE TELEPROMPT 1.5.007</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -224,7 +224,7 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5.006</span>
+        <span class="ver">Editor Ver 1.5.007</span>
     </header>
 
     <div class="editor-card">
@@ -614,7 +614,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.5.006</title>
+    <title>VI MONITOR ${mon.id} — 1.5.007</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
@@ -899,7 +899,9 @@ async function startPrompter() {
 
         window.addEventListener("keydown", function(e) {
             if (e.key === "Escape") { e.preventDefault(); requestCloseAll(); return; }
-            if (e.target.closest && e.target.closest('button, input, select, textarea')) return;
+            if (e.target.closest && (e.target.closest('input, select, textarea, [contenteditable="true"]') ||
+                (e.target.closest('button') && !e.target.closest('#control-room')))) return;
+            if (e.repeat && e.code === 'Space') { e.preventDefault(); return; }
             let cmd = null;
             if (e.code === "Space") { e.preventDefault(); cmd = 'toggle'; }
             else if (e.key === "ArrowRight") { e.preventDefault(); cmd = 'speedUp'; }
