@@ -65,10 +65,14 @@ const directorRoomStyles = `
 .script-stamp.is-replacement { background:#30191ee6; color:#ff7d8d; }
 .script-stamp.is-excluded { background:#1c2024cc; color:#7e8993; }
 .script-stamp.is-edit { background:#2c2419e6; color:#dcb477; }
+.script-stamp.is-cutpoint, .script-stamp.is-cutpoint.is-excluded { background:#30191ee6; color:#ff7d8d; }
+.script-stamp.is-cutpoint.is-past-end { background:#1c2024cc; color:#7e8993; }
+.script-stamp { max-width:72px; white-space:nowrap; overflow:hidden; pointer-events:auto; cursor:help; }
 .script-stamp[hidden] { display:none; }
 .timeline-markers { position:absolute; inset:0; }
 .timeline-marker { position:absolute; left:-4px; width:12px; height:3px; background:#ff5969; transform:translateY(-50%); }
 .timeline-marker.is-excluded { background:#65727e; }
+.timeline-marker.is-end.is-past-end { background:#65727e; }
 .timeline-marker.is-edit { background:#e6b568; }
 .playback-controller { width:1000px; padding:12px; }
 .room-header { display:grid; grid-template-columns:20px minmax(400px,1fr) 214px 82px 38px; gap:12px; min-height:48px; cursor:default; overflow-x:auto; scrollbar-width:thin; }

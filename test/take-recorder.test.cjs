@@ -240,3 +240,36 @@ test('a backward restart with no matching old sample still gets a start stamp wi
     assert.equal(r.snapshot().markers.find(m=>m.id==='T2').stop.offset,20);
     assert.equal(r.snapshot().markers.find(m=>m.id==='T2').stop.estimated,true);
 });
+
+test('start and every stop remain as separate cutpoints through edits and export', () => {
+    let now=0;const text='a'.repeat(100);const r=createTakeRecorder({now:()=>now});
+    const at=offset=>r.observe({offset,lineOffset:7,hash:textFingerprint(text)});
+    r.start({text});at(0);r.setPlayback({playing:true,speed:1});
+    assert.equal(r.snapshot().markers[0].start.offset,0);
+    now=1000;at(20);r.setPlayback({playing:false,speed:1});
+    at(20);r.setPlayback({playing:true,speed:1});
+    now=2000;at(30);r.setPlayback({playing:false,speed:1});
+    let pass=r.snapshot().markers[0];
+    assert.equal(pass.start.offset,0);assert.deepEqual(pass.stops.map(p=>p.offset),[20,30]);
+    assert.deepEqual(pass.starts.map(p=>p.offset),[0,20]);
+    at(30);r.setPlayback({playing:true,speed:1});now=3000;at(40);r.end();
+    pass=r.exportData().takes[0].markers[0];
+    assert.equal(pass.start.lineOffset,7);assert.deepEqual(pass.stops.map(p=>p.offset),[20,30,40]);
+    assert.deepEqual(pass.starts.map(p=>p.offset),[0,20,30]);
+    const restored=createTakeRecorder({load:()=>r.exportData()});
+    assert.deepEqual(restored.snapshot().markers[0].stops,pass.stops);
+    const edit=createTakeRecorder({now:()=>now});edit.start({text});edit.observe({offset:10,hash:textFingerprint(text)});edit.setPlayback({playing:true,speed:1});
+    now+=100;edit.observe({offset:20,hash:textFingerprint(text)});edit.setPlayback({playing:false,speed:1});
+    edit.setScript('x'+text,'x'+text);
+    assert.equal(edit.snapshot().markers[0].start.offset,11);assert.equal(edit.snapshot().markers[0].stops[0].offset,21);
+});
+
+test('a first valid position during playback creates the missing start only once', () => {
+    let now=0;const text='abcdef';const r=createTakeRecorder({now:()=>now});
+    r.start({text});r.setPlayback({playing:true,speed:1});assert.equal(r.snapshot().markers.length,0);
+    now=100;r.observe({offset:1,hash:textFingerprint(text)});
+    now=200;r.observe({offset:3,hash:textFingerprint(text)});
+    assert.equal(r.snapshot().markers[0].start.offset,1);
+    r.setPlayback({playing:false,speed:1});r.end();
+    assert.equal(r.exportData().takes[0].markers[0].stops.length,1);
+});

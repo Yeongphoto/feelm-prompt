@@ -87,8 +87,37 @@ function createTakeRecorder(options = {}) {
         persist();
         return snapshot();
     }
+    function stampStart(force = false) {
+        if (!active || !position) return false;
+        let pass = active.markers.find(m=>m.id===passId);
+        if (!pass) {
+            pass = {id:'T'+(active.markers.filter(m=>m.kind==='take').length+1),kind:'take',accepted:true};
+            active.markers.push(pass); passId = pass.id;
+        }
+        if (pass.start && !force) return false;
+        if (!pass.starts) pass.starts = pass.start ? [{...pass.start}] : [];
+        const point = {...position,atMs:elapsed()};
+        if (!pass.start) pass.start = {...point};
+        pass.starts.push(point);
+        active.events.push({type:'stamp-start',atMs:elapsed(),id:pass.id,replacement:!!pass.replacement,position:{...position}});
+        return true;
+    }
+    function stampStop() {
+        const point = position || lastPosition;
+        if (!active || !point) return;
+        let pass = active.markers.find(m=>m.id===passId);
+        if (!pass) {
+            pass = {id:'T'+(active.markers.filter(m=>m.kind==='take').length+1),kind:'take',accepted:true};
+            active.markers.push(pass); passId = pass.id;
+        }
+        if (!pass.stops) pass.stops = pass.stop ? [{...pass.stop}] : [];
+        pass.stop = {...point,atMs:elapsed(),estimated:!position};
+        pass.stops.push({...pass.stop});
+        active.events.push({type:'stamp-stop',atMs:elapsed(),id:pass.id,position:{...point}});
+    }
     function end(reason = '테이크 종료') {
         if (!active) return snapshot();
+        if (playback.playing && playback.speed>0) stampStop();
         closeSegment(reason);
         active.durationMs = elapsed();
         active.endedAt = wall();
@@ -106,16 +135,7 @@ function createTakeRecorder(options = {}) {
         const resuming = !playback.playing && next.playing && next.speed > 0;
         if (stopping || resuming) editId = null;
         closeSegment('재생 상태 변경');
-        const stopPosition = position || lastPosition;
-        if (active && stopping && stopPosition) {
-            let pass = active.markers.find(m=>m.id===passId);
-            if (!pass) {
-                pass = {id:'T'+(active.markers.filter(m=>m.kind==='take').length+1),kind:'take',accepted:true};
-                active.markers.push(pass); passId = pass.id;
-            }
-            pass.stop = {...stopPosition,atMs:elapsed(),estimated:!position};
-            active.events.push({type:'stamp-stop',atMs:elapsed(),id:pass.id,position:{...stopPosition}});
-        }
+        if (active && stopping) stampStop();
         if (active && resuming && position) {
             const previousPass = active.markers.find(m=>m.id===passId);
             const previous = previousPass?.stop || previousPass?.start;
@@ -123,14 +143,14 @@ function createTakeRecorder(options = {}) {
                 prepareReread();
                 const replacement = !!(pending && pending.removedMs > 0);
                 if (replacement) confirmReread();
-                const pass = {id:'T'+(active.markers.filter(m=>m.kind==='take').length+1),kind:'take',accepted:true,replacement,start:{...position,atMs:elapsed()}};
+                const pass = {id:'T'+(active.markers.filter(m=>m.kind==='take').length+1),kind:'take',accepted:true,replacement};
                 active.markers.push(pass); passId = pass.id;
                 notice = replacement ? pass.id+' 자동 교체 · 기존 낭독 구간을 OK컷에서 제외했습니다.' : pass.id+' 시작 · 이 위치의 이전 시간 기록이 없어 감산하지 않았습니다.';
-                active.events.push({type:'stamp-start',atMs:elapsed(),id:pass.id,replacement,position:{...position}});
             }
         }
         if (active && resuming && !position) notice = '현재 중앙의 텍스트 위치를 확인할 수 없어 자동 감산하지 않았습니다.';
         playback = {...next};
+        if (playback.playing && playback.speed>0) stampStart(resuming);
         if (playback.playing) pending = null;
         if (active) active.events.push({type:'playback', atMs:elapsed(), ...playback});
         openSegment();
@@ -174,7 +194,7 @@ function createTakeRecorder(options = {}) {
             p.currentOffset = mapped.offset; p.currentRevision = revision;
             if (mapped.changed) p.unmapped = true;
         }));
-        active.markers.forEach(m=>{migrate(m.start);migrate(m.stop);migrate(m.anchor);});
+        active.markers.forEach(m=>{migrate(m.start);migrate(m.stop);migrate(m.anchor);(m.starts||[]).forEach(migrate);(m.stops||[]).forEach(migrate);});
         active.scriptVersions.push({id:revision,html,text,hash:textFingerprint(text),change});
         let edit = active.markers.find(m=>m.id===editId);
         if (edit) {
@@ -199,6 +219,7 @@ function createTakeRecorder(options = {}) {
         if (pending && (point.offset !== pending.offset || version.id !== pending.revision)) pending = null;
         position = {offset:point.offset, lineOffset:Number.isFinite(point.lineOffset)?point.lineOffset:0, context:version.text.slice(Math.max(0,point.offset-12),point.offset+40), revision:version.id};
         lastPosition = position;
+        if (playback.playing && playback.speed>0 && stampStart()) persist();
         if (segment) segment.samples.push({...position, atMs:elapsed()});
     }
     function prepareReread() {

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5.013</title>
+<title>INVIDE TELEPROMPT 1.5.014</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -224,7 +224,7 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5.013</span>
+        <span class="ver">Editor Ver 1.5.014</span>
     </header>
 
     <div class="editor-card">
@@ -617,7 +617,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.5.013</title>
+    <title>VI MONITOR ${mon.id} — 1.5.014</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
@@ -788,34 +788,51 @@ async function startPrompter() {
             stamps.replaceChildren();
             const track = document.querySelector('.timeline-markers');
             track.replaceChildren();
-            markerElements = directorMarkers.map(marker=>{
+            const latestT = directorMarkers.filter(m=>m.kind==='take').at(-1)?.id;
+            markerElements = directorMarkers.flatMap(marker=>{
+                const endpoints = marker.kind==='edit' ? [{anchor:marker.anchor,edge:'edit'}] : [
+                    ...(marker.starts || (marker.start?[marker.start]:[])).map(anchor=>({anchor,edge:'start'})),
+                    ...(marker.stops || (marker.stop?[marker.stop]:[])).map(anchor=>({anchor,edge:'end'}))
+                ];
+                return endpoints.map(({anchor,edge})=>{
                 const badge = document.createElement('span');
-                badge.textContent = marker.id; badge.dataset.stampId = marker.id;
-                badge.className = 'script-stamp'+(marker.kind==='edit'?' is-edit':marker.accepted===false?' is-excluded':marker.replacement?' is-replacement':'');
-                badge.title = marker.kind==='edit'?'대본 수정 이력':marker.accepted===false?'교체된 기존 낭독 구간':'낭독 구간';
+                badge.textContent = marker.id+(edge==='start'?' 시작':edge==='end'?' 끝':'');
+                badge.dataset.stampId = marker.id; badge.dataset.edge = edge;
+                badge.className = 'script-stamp'+(marker.kind==='edit'?' is-edit':' is-cutpoint')+(marker.accepted===false?' is-excluded':'');
+                if (edge==='end' && marker.id!==latestT) badge.classList.add('is-past-end');
+                badge.title = marker.kind==='edit'?'대본 수정 이력':marker.id+' '+(edge==='start'?'시작':'끝')+' · '+(anchor.atMs/1000).toFixed(3)+'초'+(marker.accepted===false?' · 교체된 구간의 편집점':' · 편집점');
                 stamps.append(badge);
                 let tick = null;
-                if (marker.replacement || marker.kind==='edit') {
+                if (anchor) {
                     tick = document.createElement('span'); tick.dataset.stampId = marker.id;
-                    tick.className = 'timeline-marker'+(marker.kind==='edit'?' is-edit':marker.accepted===false?' is-excluded':'');
+                    tick.dataset.edge = edge;
+                    tick.className = 'timeline-marker'+(marker.kind==='edit'?' is-edit':'')+(edge==='end'?' is-end':'');
+                    if (edge==='end' && marker.id!==latestT) tick.classList.add('is-past-end');
+                    tick.title = badge.title;
                     track.append(tick);
                 }
-                return {marker,badge,tick};
+                return {marker,anchor,badge,tick,title:badge.title,edge};
+                });
             });
         }
         function positionDirectorMarkers() {
             const bounds = stage.getBoundingClientRect();
             const scale = bounds.width/1920;
             const rows = [];
-            markerElements.forEach(({marker,badge,tick})=>{
-                const y = markerY(marker.anchor || marker.stop || marker.start);
+            const ordered = [...markerElements].sort((a,b)=>(b.marker.kind==='take')-(a.marker.kind==='take') || Number(b.marker.id.slice(1))-Number(a.marker.id.slice(1)) || (b.anchor.atMs||0)-(a.anchor.atMs||0) || (b.edge==='end')-(a.edge==='end'));
+            ordered.forEach(entry=>{
+                const {anchor,badge,tick}=entry;
+                const y = markerY(anchor);
                 badge.hidden = y===null || y<0 || y>innerHeight;
-                if (y!==null) {
-                    const column=rows.filter(previous=>Math.abs(previous-y)<18).length;rows.push(y);
-                    badge.style.top=y+'px';badge.style.left=(Math.max(8,bounds.left+8)+column*46)+'px';
+                badge.style.left=Math.max(8,bounds.left+8)+'px';
+                if (!badge.hidden) {
+                    badge.style.top=y+'px';
+                    const overlap=rows.find(previous=>Math.abs(previous.y-y)<24);
+                    if (overlap) {badge.hidden=true;overlap.entries.push(entry);}
+                    else rows.push({y,entries:[entry]});
                 }
                 if (tick) {
-                    const startY = markerY(marker.anchor || marker.start);
+                    const startY = markerY(anchor);
                     tick.hidden = startY===null;
                     if(startY!==null) {
                         const progress = Math.max(0,Math.min(1,((startY-bounds.top)/scale-pos)/Math.max(1,el.offsetHeight)));
@@ -823,6 +840,7 @@ async function startPrompter() {
                     }
                 }
             });
+            rows.forEach(row=>{const title=row.entries.map(entry=>entry.title).join(String.fromCharCode(10));if(row.entries[0].badge.title!==title)row.entries[0].badge.title=title;});
         }
         function captureTakePosition() {
             if (${mon.id} !== 1 || !window.opener) return;
@@ -861,7 +879,7 @@ async function startPrompter() {
         }
         document.body.addEventListener('dragstart', event => event.preventDefault());
         document.body.addEventListener('pointerdown', event => {
-            if (!event.isPrimary || event.button !== 0 || event.target.closest('button, input, select, textarea, .playback-controller')) return;
+            if (!event.isPrimary || event.button !== 0 || event.target.closest('button, input, select, textarea, .playback-controller, .script-stamp')) return;
             event.preventDefault();
             drag = { id:event.pointerId, y:event.clientY, pos, resume:playing };
             document.body.setPointerCapture(event.pointerId);
