@@ -20,7 +20,7 @@ function promptWindowOptions(display) {
         autoHideMenuBar: true,
         backgroundColor: '#000000',
         show: false,
-        webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true }
+        webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, backgroundThrottling: false }
     };
 }
 

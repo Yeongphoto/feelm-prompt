@@ -112,6 +112,29 @@ async function run({ app, editor, prompts, screen, output }) {
         } finally {first.webContents.debugger.detach();}
         report.spaceAfterPanelButton = true;
         report.firstSpaceStartsRecording = true;
+        assert.equal(editor.webContents.backgroundThrottling,false);
+        for (const win of prompts.keys()) assert.equal(win.webContents.backgroundThrottling,false);
+        if (count>1) {
+            const actor=[...prompts.keys()].at(-1);
+            editor.showInactive(); first.showInactive(); actor.show(); actor.focus();
+            await waitFor(()=>actor.isFocused());
+            await first.webContents.executeJavaScript("window.focusTakeUpdates=0;window.addEventListener('message',event=>{if(event.data?.cmd==='takeState')window.focusTakeUpdates++;});");
+            const beforeFocus=await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs');
+            actor.webContents.debugger.attach('1.3');
+            try {
+                for(const type of ['keyDown','keyUp']) await actor.webContents.debugger.sendCommand('Input.dispatchKeyEvent',{type,key:' ',code:'Space',windowsVirtualKeyCode:32});
+                await waitFor(async()=>await editor.webContents.executeJavaScript('playbackState.playing'));
+                await new Promise(resolve=>setTimeout(resolve,1200));
+                assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().recording'),true);
+                assert.ok(await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs')>=beforeFocus+1000);
+                assert.ok(await first.webContents.executeJavaScript('window.focusTakeUpdates')>=3,'director time updates stopped with actor focused');
+                for(const type of ['keyDown','keyUp']) await actor.webContents.debugger.sendCommand('Input.dispatchKeyEvent',{type,key:' ',code:'Space',windowsVirtualKeyCode:32});
+                await waitFor(async()=>await editor.webContents.executeJavaScript('!playbackState.playing'));
+                await waitFor(async()=>await first.webContents.executeJavaScript("!!document.querySelector('.script-stamp[data-stamp-id=T1]')"));
+                assert.equal(actor.isFocused(),true);
+            } finally {actor.webContents.debugger.detach();editor.hide();}
+            report.recordingAndStampsWithExternalFocus=true;
+        }
         const initialReading = await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs');
         await first.webContents.executeJavaScript("document.getElementById('room-collapse').click(); document.getElementById('room-start').click()");
         assert.equal(await first.webContents.executeJavaScript("document.activeElement.id === 'room-collapse'"),false);
@@ -130,7 +153,8 @@ async function run({ app, editor, prompts, screen, output }) {
         report.largeTopTimesAndTimeline = true;
         const controlSizes = await first.webContents.executeJavaScript("JSON.stringify([...document.querySelectorAll('.playback-main button, #room-collapse, #playbackStatus')].map(el => {const r=el.getBoundingClientRect(); return [r.width,r.height,getComputedStyle(el).fontSize]}))");
         await first.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
-        await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs >= 300'));
+        await waitFor(async () => await first.webContents.executeJavaScript('playing'));
+        await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs >= '+(initialReading+300)));
         assert.equal(await first.webContents.executeJavaScript("(() => {const i=document.querySelector('#playbackToggle .icon-pause');if(!i)return false;const a=getComputedStyle(i,'::before'),b=getComputedStyle(i,'::after');return a.width==='3px'&&b.width==='3px'&&a.height==='14px'&&b.height==='14px'&&a.top==='2px'&&b.top==='2px'&&a.left==='4px'&&b.right==='4px';})()"),true);
         await first.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
         await waitFor(async () => await first.webContents.executeJavaScript('!playing'));

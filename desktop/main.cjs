@@ -33,6 +33,7 @@ function createEditor() {
         backgroundColor: '#09090b',
         webPreferences: {
             preload: path.join(__dirname, 'preload.cjs'),
+            backgroundThrottling: false,
             nodeIntegration: false, contextIsolation: true, sandbox: true
         }
     });
@@ -47,6 +48,8 @@ function createEditor() {
         return { action: 'allow', overrideBrowserWindowOptions: promptWindowOptions(target) };
     });
     editor.webContents.on('did-create-window', (win, details) => {
+        // window.open may inherit renderer preferences; apply this on the actual output too.
+        win.webContents.backgroundThrottling = false;
         const id = session;
         const target = screen.getDisplayMatching(win.getBounds());
         win.promptId = Number(details.frameName.split('_').pop());
