@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5.011</title>
+<title>INVIDE TELEPROMPT 1.5.012</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -224,7 +224,7 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5.011</span>
+        <span class="ver">Editor Ver 1.5.012</span>
     </header>
 
     <div class="editor-card">
@@ -617,7 +617,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.5.011</title>
+    <title>VI MONITOR ${mon.id} — 1.5.012</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
@@ -772,11 +772,11 @@ async function startPrompter() {
                 const range = document.createRange();
                 range.setStart(node,remaining); range.setEnd(node,remaining+1);
                 const rect = range.getBoundingClientRect();
-                return rect.height ? (rect.top+rect.bottom)/2 : null;
+                return rect.height ? (rect.top+rect.bottom)/2+(anchor.lineOffset||0)*stage.getBoundingClientRect().width/1920 : null;
             }
             if (remaining===0 && lastNode) {
                 const range=document.createRange();range.setStart(lastNode,lastNode.length-1);range.setEnd(lastNode,lastNode.length);
-                const rect=range.getBoundingClientRect();return rect.height?(rect.top+rect.bottom)/2:null;
+                const rect=range.getBoundingClientRect();return rect.height?(rect.top+rect.bottom)/2+(anchor.lineOffset||0)*stage.getBoundingClientRect().width/1920:null;
             }
             return null;
         }
@@ -846,7 +846,7 @@ async function startPrompter() {
                 let offset = range.startOffset;
                 const walker = document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
                 while (walker.nextNode() && walker.currentNode !== node) offset += walker.currentNode.length;
-                point = {offset,hash:textFingerprint(el.textContent)};
+                point = {offset,hash:textFingerprint(el.textContent),lineOffset:(y-(rect.top+rect.bottom)/2)/scale};
                 break;
             }
             window.opener.postMessage({cmd:'takePosition',val:point},'*');
@@ -877,6 +877,7 @@ async function startPrompter() {
             el.style.top = pos + 'px';
             caretAnchor = null;
             sendDragCommand('dragPosition', { pos });
+            syncToMain();
         });
         function finishDrag(event) {
             if (!drag || (event.pointerId !== undefined && event.pointerId !== drag.id)) return;
@@ -954,13 +955,14 @@ async function startPrompter() {
             }
             
             if(cmd === 'syncPrompterScroll' && val) {
-                if (!playing) {
+                if (!playing && !drag) {
                     pos = -(el.offsetHeight * val.ratio);
                     el.style.top = pos + "px";
                 }
             }
             
             if(cmd === 'dragPosition' && val && Number.isFinite(val.pos)) {
+                if (drag) return;
                 pos = val.pos;
                 el.style.top = pos + 'px';
                 caretAnchor = null;
@@ -1046,7 +1048,7 @@ function requestPlaybackCommand(cmd, val = null) {
         director.postMessage({cmd:'samplePlayback',val:{command:cmd,value:val}},'*');
     } else broadcastCommand(cmd,val);
 }
-function broadcastCommand(cmd, val = null) {
+function broadcastCommand(cmd, val = null, source = null) {
     if (cmd === 'spaceToggle') {
         if (!playbackState.playing && autoTakeArmed && childWindows.some(win=>!win.closed)) {
             const input = document.getElementById('scriptInput');
@@ -1081,6 +1083,7 @@ function broadcastCommand(cmd, val = null) {
         updatePlaybackController();
     }
     childWindows.forEach(win => {
+        if (cmd === 'dragPosition' && win === source) return;
         win.postMessage({ cmd, val }, "*");
     });
 }
@@ -1150,7 +1153,7 @@ window.addEventListener("message", (e) => {
             }
         } else {
             if (['spaceToggle','toggle','speedUp','speedDown','setPlaying'].includes(e.data.cmd)) requestPlaybackCommand(e.data.cmd,e.data.val);
-            else broadcastCommand(e.data.cmd, e.data.val);
+            else broadcastCommand(e.data.cmd, e.data.val, e.source);
         }
     }
 });

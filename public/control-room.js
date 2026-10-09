@@ -61,30 +61,44 @@ const directorRoomStyles = `
 .timeline-label { position:absolute; right:0; font:9px/12px Consolas,monospace; color:#8998a6; }
 .timeline-label:last-child { bottom:0; }
 .script-stamps { position:fixed; inset:0; z-index:101; pointer-events:none; }
-.script-stamp { position:absolute; min-width:28px; padding:4px 6px; border:1px solid #00e5ff80; border-radius:5px; background:#102b32; color:#8ff5ff; font:700 12px/16px Consolas,monospace; transform:translateY(-50%); }
-.script-stamp.is-replacement { background:#401c23; color:#ff9aa6; border-color:#ff5969; }
-.script-stamp.is-excluded { background:#20252b; color:#8894a0; border-color:#56616b; }
-.script-stamp.is-edit { background:#36291a; color:#f1c98e; border-color:#bd8c43; }
+.script-stamp { position:absolute; box-sizing:border-box; min-width:34px; height:22px; padding:0 7px; display:flex; align-items:center; justify-content:center; border:0; border-left:2px solid currentColor; border-radius:0 4px 4px 0; background:#102127e6; color:#7edce8; font:600 11px/1 Consolas,monospace; letter-spacing:.2px; transform:translateY(-50%); }
+.script-stamp.is-replacement { background:#30191ee6; color:#ff7d8d; }
+.script-stamp.is-excluded { background:#1c2024cc; color:#7e8993; }
+.script-stamp.is-edit { background:#2c2419e6; color:#dcb477; }
+.script-stamp[hidden] { display:none; }
 .timeline-markers { position:absolute; inset:0; }
 .timeline-marker { position:absolute; left:-4px; width:12px; height:3px; background:#ff5969; transform:translateY(-50%); }
 .timeline-marker.is-excluded { background:#65727e; }
 .timeline-marker.is-edit { background:#e6b568; }
+.playback-controller { width:1000px; padding:12px; }
+.room-header { display:grid; grid-template-columns:20px minmax(400px,1fr) 214px 82px 38px; gap:12px; min-height:48px; cursor:default; overflow-x:auto; scrollbar-width:thin; }
+.room-grip { width:20px; height:38px; display:flex; align-items:center; justify-content:center; cursor:grab; touch-action:none; color:#70808e; border-radius:5px; }
+.room-grip:hover { color:#c5d3de; background:#ffffff08; }
+.room-grip:active { cursor:grabbing; }
+.room-grip::before { content:''; width:10px; height:18px; background:radial-gradient(circle,currentColor 1.5px,transparent 1.8px) 0 0/5px 6px; }
+.room-summary { justify-content:center; gap:8px; flex-wrap:nowrap; }
+.playback-main { padding:0; gap:8px; }
+.room-current { display:flex; align-items:center; justify-content:center; gap:8px; min-width:0; height:38px; border-left:1px solid #38414b; color:#7edce8; font:600 16px/1 Consolas,monospace; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.room-current small { color:#dcb477; font-size:12px; }
+.room-state { margin:12px 0 8px; }
 `;
 
 const directorRoomMarkup = `
 <section id="control-room" class="playback-controller" aria-label="감독 컨트롤룸">
-    <div class="room-header" id="room-handle">
+    <div class="room-header">
+        <div class="room-grip" id="room-handle" title="컨트롤룸 이동" aria-label="컨트롤룸 이동"></div>
         <div class="room-summary" aria-label="기록 및 채택 낭독 시간"><span>기록 <b id="room-summary-time">00:00:00</b></span><span class="room-reading" title="채택한 낭독 시간 · 재독 구간 교체 시 감산">(낭독 <b id="room-summary-ok">00:00:00</b>)</span></div>
-        <button id="room-collapse" type="button" aria-expanded="true" aria-controls="room-details" aria-label="컨트롤룸 접기"><span class="control-icon icon-minus" aria-hidden="true"></span></button>
-    </div>
     <div class="playback-main">
         <button id="playbackToggle" type="button" data-command="toggle" aria-label="재생" title="Space"><span class="control-icon icon-play" aria-hidden="true"></span></button>
         <button type="button" data-command="speedDown" aria-label="속도 낮추기" title="← 속도 낮추기"><span class="control-icon icon-minus" aria-hidden="true"></span></button>
         <span id="playbackStatus" role="status" aria-live="polite"><strong id="playbackSpeed">2.0</strong></span>
         <button type="button" data-command="speedUp" aria-label="속도 높이기" title="→ 속도 높이기"><span class="control-icon icon-plus" aria-hidden="true"></span></button>
     </div>
-    <div class="room-state"><span id="room-take-status" role="status">TAKE 00 · 대기</span></div>
+        <div class="room-current" aria-label="현재 스탬프" title="현재 낭독 구간과 최근 수정"><span id="room-current-t">T—</span><small id="room-current-e"></small></div>
+        <button id="room-collapse" type="button" aria-expanded="false" aria-controls="room-details" aria-label="컨트롤룸 펼치기"><span class="control-icon icon-plus" aria-hidden="true"></span></button>
+    </div>
     <div class="room-details" id="room-details">
+        <div class="room-state"><span id="room-take-status" role="status">TAKE 00 · 대기</span></div>
         <div class="room-note">OK컷 예상 <b id="room-ok-estimate">00:00:00</b> · 역재생은 낭독에서 제외</div>
         <div class="room-note">원본 누적 <b id="room-original-time">00:00:00</b> · 최근 감산 <b id="room-deduction">−00:00:00.000</b></div>
         <div class="room-actions">
@@ -117,9 +131,9 @@ function setupDirectorRoom() {
         if (event.button === 0 && event.target.closest('button')) event.preventDefault();
     });
     room.addEventListener('click', event => event.target.closest('button')?.blur());
-    const storageKey = 'invide.control-room.layout.v1';
+    const storageKey = 'invide.control-room.layout.v2';
     let userPosition = false;
-    let layout = { x:Math.max(16, innerWidth - 624), y:24, collapsed:false };
+    let layout = { x:Math.max(16, innerWidth - 1024), y:24, collapsed:true };
     try {
         const saved = JSON.parse(localStorage.getItem(storageKey));
         if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) { userPosition = true; layout = {x:saved.x, y:saved.y, collapsed:saved.collapsed === true}; }
@@ -130,8 +144,8 @@ function setupDirectorRoom() {
         details.inert = layout.collapsed;
         if (!userPosition) layout.x = innerWidth - room.offsetWidth - 24;
         layout.x = Math.max(8, Math.min(layout.x, innerWidth - room.offsetWidth - 8));
-        const summary = room.querySelector('.room-state');
-        const anchorHeight = summary.offsetTop + summary.offsetHeight + 14;
+        const summary = room.querySelector('.room-header');
+        const anchorHeight = summary.offsetTop + summary.offsetHeight + 12;
         layout.y = Math.max(8, Math.min(layout.y, innerHeight - anchorHeight - 8));
         room.style.maxHeight = Math.max(anchorHeight, innerHeight - layout.y - 8) + 'px';
         room.style.left = layout.x + 'px';
@@ -200,6 +214,10 @@ function setupDirectorRoom() {
         return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
     };
     function renderTake(state) {
+        const currentT = (state.markers || []).filter(m=>m.kind==='take'&&m.accepted!==false).at(-1);
+        const currentE = (state.markers || []).filter(m=>m.kind==='edit').at(-1);
+        document.getElementById('room-current-t').textContent = currentT?.id || (state.recording?'T1':'T—');
+        document.getElementById('room-current-e').textContent = currentE?.id || '';
         document.getElementById('room-take-status').textContent = '세션 ' + String(state.sessionId).padStart(2,'0') + ' · TAKE ' + String(state.number).padStart(2, '0') + (state.recording ? ' · 기록 중' : state.number ? ' · 종료' : ' · 대기');
         const recording = format(state.durationMs);
         const reading = format(state.readingMs);

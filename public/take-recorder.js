@@ -197,7 +197,7 @@ function createTakeRecorder(options = {}) {
             position = null; pending = null; return;
         }
         if (pending && (point.offset !== pending.offset || version.id !== pending.revision)) pending = null;
-        position = {offset:point.offset, context:version.text.slice(Math.max(0,point.offset-12),point.offset+40), revision:version.id};
+        position = {offset:point.offset, lineOffset:Number.isFinite(point.lineOffset)?point.lineOffset:0, context:version.text.slice(Math.max(0,point.offset-12),point.offset+40), revision:version.id};
         lastPosition = position;
         if (segment) segment.samples.push({...position, atMs:elapsed()});
     }

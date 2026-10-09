@@ -1,7 +1,7 @@
 {
   "name": "invide-teleprompter-hosting",
   "private": true,
-  "version": "1.5.11",
+  "version": "1.5.12",
   "description": "INVIDE Teleprompter Firebase Hosting site",
   "main": "desktop/main.cjs",
   "author": "INVIDE",
@@ -39,12 +39,12 @@
         "zip"
       ],
       "signAndEditExecutable": false,
-      "artifactName": "INVIDE-Teleprompter-1.5.011-${arch}-Portable.${ext}"
+      "artifactName": "INVIDE-Teleprompter-1.5.012-${arch}-Portable.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "INVIDE-Teleprompter-1.5.011-${arch}-Setup.exe"
+      "artifactName": "INVIDE-Teleprompter-1.5.012-${arch}-Setup.exe"
     }
   },
   "devDependencies": {

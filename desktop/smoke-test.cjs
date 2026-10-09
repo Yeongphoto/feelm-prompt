@@ -15,6 +15,7 @@ async function run({ app, editor, prompts, screen, output }) {
         const count = Math.min(3, report.displays);
         await editor.webContents.executeJavaScript(`(() => {
             localStorage.removeItem('invide.control-room.layout.v1');
+            localStorage.removeItem('invide.control-room.layout.v2');
             const input = document.getElementById('scriptInput');
             input.innerHTML = '<div>' + 'Wrapping text changes between editor and output. '.repeat(35) + '</div><div><b id="caret-target" style="font:bold 12px Georgia;color:rgb(255, 0, 0)">Cursor target</b><br>Next line</div>';
             input.focus();
@@ -85,6 +86,13 @@ async function run({ app, editor, prompts, screen, output }) {
         report.directorOnEditorDisplay = true;
         await waitFor(async () => await first.webContents.executeJavaScript("Math.abs(document.getElementById('control-room').getBoundingClientRect().right - innerWidth + 24) < 1"));
         let beforePanel = await first.webContents.executeJavaScript("JSON.stringify({pos, width:stage.offsetWidth, height:stage.offsetHeight, content:el.offsetHeight})");
+        const compactPreview = await first.webContents.capturePage();
+        fs.writeFileSync(output.replace(/\.json$/, '-compact.png'),compactPreview.toPNG());
+        if (await first.webContents.executeJavaScript("document.getElementById('room-details').hidden")) {
+            await first.webContents.executeJavaScript("document.getElementById('room-collapse').click()");
+            await waitFor(async () => await first.webContents.executeJavaScript("!document.getElementById('control-room').classList.contains('room-transitioning')"));
+        }
+        assert.equal(await first.webContents.executeJavaScript("(() => {const ids=['room-handle','room-summary-time','playbackToggle','room-current-t','room-collapse'];const centers=ids.map(id=>{const r=document.getElementById(id).getBoundingClientRect();return r.top+r.height/2;});return Math.max(...centers)-Math.min(...centers)<3;})()"),true);
         const mainRow = await first.webContents.executeJavaScript("JSON.stringify(document.querySelector('.playback-main').getBoundingClientRect().toJSON())");
         await first.webContents.executeJavaScript("document.getElementById('room-collapse').click()");
         assert.equal(await first.webContents.executeJavaScript("JSON.stringify(document.querySelector('.playback-main').getBoundingClientRect().toJSON())"),mainRow);
@@ -145,6 +153,8 @@ async function run({ app, editor, prompts, screen, output }) {
         const previousStamp = await editor.webContents.executeJavaScript("takeRecorder.snapshot().markers.filter(m=>m.kind==='take').at(-1).id");
         const gapPoint = await first.webContents.executeJavaScript("(() => {const savedPos=pos,savedHeight=el.style.lineHeight;el.style.lineHeight='2';alignCaret({path:[0,0],offset:1500});pos-=parseFloat(getComputedStyle(el).lineHeight)/2;el.style.top=pos+'px';const point=captureTakePosition();el.style.lineHeight=savedHeight;pos=savedPos;el.style.top=pos+'px';captureTakePosition();return point;})()");
         assert.ok(gapPoint && Number.isFinite(gapPoint.offset),'missing position in line spacing');
+        const stampAlignment = await first.webContents.executeJavaScript("(() => {const savedPos=pos;pos+=17;el.style.top=pos+'px';const point=captureTakePosition();const y=markerY(point);const center=stage.getBoundingClientRect().top+540*stage.getBoundingClientRect().width/1920;pos=savedPos;el.style.top=pos+'px';captureTakePosition();return Math.abs(y-center);})()");
+        assert.ok(stampAlignment<1,'stamp must align with the reading guide between lines');
         await first.webContents.executeJavaScript("alignCaret({path:[0,0],offset:1500});captureTakePosition();document.getElementById('playbackToggle').click()");
         await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().canUndo'));
         const replacementStamp = await editor.webContents.executeJavaScript("takeRecorder.snapshot().markers.filter(m=>m.kind==='take'&&m.replacement&&m.accepted!==false).at(-1).id");
@@ -200,7 +210,7 @@ async function run({ app, editor, prompts, screen, output }) {
         assert.equal(await first.webContents.executeJavaScript("document.getElementById('control-room').textContent.includes('촬영')"),false);
         report.sessionResetPreservesRecordsAndPosition = true;
         beforePanel = await first.webContents.executeJavaScript("JSON.stringify({pos, width:stage.offsetWidth, height:stage.offsetHeight, content:el.offsetHeight})");
-        const handle = await first.webContents.executeJavaScript("(() => { const r=document.getElementById('room-handle').getBoundingClientRect(); return {x:r.left + 30,y:r.top + 12}; })()");
+        const handle = await first.webContents.executeJavaScript("(() => { const r=document.getElementById('room-handle').getBoundingClientRect(); return {x:r.left + 10,y:r.top + 12}; })()");
         const panelDx = handle.x > 240 ? -180 : 180;
         first.webContents.debugger.attach('1.3');
         try {
@@ -209,7 +219,7 @@ async function run({ app, editor, prompts, screen, output }) {
             await first.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {type:'mouseReleased', x:handle.x+panelDx, y:handle.y+100, button:'left', buttons:0, clickCount:1});
         } finally { first.webContents.debugger.detach(); }
         const moved = await first.webContents.executeJavaScript("document.getElementById('room-handle').getBoundingClientRect().left");
-        assert.ok(Math.abs(moved - (handle.x - 30 + panelDx)) < 1, JSON.stringify({moved,handle,panelDx}));
+        assert.ok(Math.abs(moved - (handle.x - 10 + panelDx)) < 1, JSON.stringify({moved,handle,panelDx}));
         assert.equal(await first.webContents.executeJavaScript("JSON.stringify({pos, width:stage.offsetWidth, height:stage.offsetHeight, content:el.offsetHeight})"), beforePanel);
         const originalBounds = first.getBounds();
         first.setBounds({...originalBounds, width:1024, height:768});
@@ -219,7 +229,7 @@ async function run({ app, editor, prompts, screen, output }) {
         await waitFor(async () => await first.webContents.executeJavaScript('innerWidth === ' + originalBounds.width));
         await first.webContents.executeJavaScript("document.getElementById('room-collapse').click()");
         await waitFor(async () => await first.webContents.executeJavaScript("document.getElementById('room-details').hidden"));
-        const bottomHandle = await first.webContents.executeJavaScript("(() => {const r=document.getElementById('room-handle').getBoundingClientRect();return {x:r.left+30,y:r.top+12};})()");
+        const bottomHandle = await first.webContents.executeJavaScript("(() => {const r=document.getElementById('room-handle').getBoundingClientRect();return {x:r.left+10,y:r.top+12};})()");
         const bottomY = originalBounds.height-215;
         first.webContents.debugger.attach('1.3');
         try {
@@ -299,7 +309,15 @@ async function run({ app, editor, prompts, screen, output }) {
             win.webContents.debugger.attach('1.3');
             try {
                 await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {type:'mousePressed', x:400, y:700, button:'left', buttons:1, clickCount:1});
-                await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {type:'mouseMoved', x:400, y:700 + distance, button:'left', buttons:1});
+                const origin = await win.webContents.executeJavaScript('pos');
+                for (let step=1;step<=8;step++) {
+                    await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {type:'mouseMoved', x:400, y:700 + distance*step/8, button:'left', buttons:1});
+                    await new Promise(resolve=>setTimeout(resolve,20));
+                    const scale = await win.webContents.executeJavaScript('stage.getBoundingClientRect().width/1920');
+                    // The last output is mirrored vertically in this fixture.
+                    const expected = origin+distance*step/8/scale*(win===first?1:-1);
+                    assert.ok(Math.abs(await win.webContents.executeJavaScript('pos')-expected)<1,'drag position jumped after an echoed update');
+                }
                 await win.webContents.debugger.sendCommand('Input.dispatchMouseEvent', {type:'mouseReleased', x:400, y:700 + distance, button:'left', buttons:0, clickCount:1});
             } finally { win.webContents.debugger.detach(); }
         }
