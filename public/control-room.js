@@ -74,7 +74,7 @@ const directorRoomStyles = `
 const directorRoomMarkup = `
 <section id="control-room" class="playback-controller" aria-label="감독 컨트롤룸">
     <div class="room-header" id="room-handle">
-        <div class="room-summary" aria-label="기록 및 낭독 시간"><span>기록 <b id="room-summary-time">00:00:00</b></span><span class="room-reading">(낭독 <b id="room-summary-ok">00:00:00</b>)</span></div>
+        <div class="room-summary" aria-label="기록 및 채택 낭독 시간"><span>기록 <b id="room-summary-time">00:00:00</b></span><span class="room-reading" title="채택한 낭독 시간 · 재독 구간 교체 시 감산">(낭독 <b id="room-summary-ok">00:00:00</b>)</span></div>
         <button id="room-collapse" type="button" aria-expanded="true" aria-controls="room-details" aria-label="컨트롤룸 접기"><span class="control-icon icon-minus" aria-hidden="true"></span></button>
     </div>
     <div class="playback-main">
@@ -86,6 +86,7 @@ const directorRoomMarkup = `
     <div class="room-state"><span id="room-take-status" role="status">TAKE 00 · 대기</span></div>
     <div class="room-details" id="room-details">
         <div class="room-note">OK컷 예상 <b id="room-ok-estimate">00:00:00</b> · 역재생은 낭독에서 제외</div>
+        <div class="room-note">원본 누적 <b id="room-original-time">00:00:00</b> · 최근 감산 <b id="room-deduction">−00:00:00.000</b></div>
         <div class="room-actions">
             <button id="room-start" type="button">기록 시작</button>
             <button id="room-end" type="button" disabled>기록 종료</button>
@@ -204,7 +205,10 @@ function setupDirectorRoom() {
         const reading = format(state.readingMs);
         room.classList.toggle('room-recording',state.recording);
         document.getElementById('room-summary-time').textContent = recording;
-        document.getElementById('room-summary-ok').textContent = reading;
+        document.getElementById('room-summary-ok').textContent = format(state.okMs);
+        document.getElementById('room-original-time').textContent = reading;
+        const deducted = Math.round(state.lastDeductionMs || 0);
+        document.getElementById('room-deduction').textContent = '−'+format(deducted)+'.'+String(deducted%1000).padStart(3,'0');
         document.getElementById('room-ok-estimate').textContent = format(state.okMs);
         renderDirectorMarkers(state.markers || [],state.scriptHash);
         document.getElementById('room-undo').disabled = !state.canUndo;
@@ -219,7 +223,7 @@ function setupDirectorRoom() {
             const row = document.createElement('div'); row.className = 'room-history-row';
             const label = document.createElement('span');
             label.textContent = '세션 ' + String(take.sessionId).padStart(2,'0') + ' · TAKE ' + String(take.number).padStart(2, '0') + (take.status === 'interrupted' ? ' · 중단' : '');
-            const time = document.createElement('span'); time.textContent = '기록 ' + format(take.durationMs) + ' · 낭독 ' + format(take.readingMs);
+            const time = document.createElement('span'); time.textContent = '기록 ' + format(take.durationMs) + ' · 낭독 ' + format(take.okMs);
             row.append(label, time); history.append(row);
         });
         fitRoom();

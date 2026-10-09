@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5.010</title>
+<title>INVIDE TELEPROMPT 1.5.011</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -224,7 +224,7 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5.010</span>
+        <span class="ver">Editor Ver 1.5.011</span>
     </header>
 
     <div class="editor-card">
@@ -617,7 +617,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.5.010</title>
+    <title>VI MONITOR ${mon.id} — 1.5.011</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
@@ -750,7 +750,7 @@ async function startPrompter() {
         }
         document.querySelectorAll('[data-command]').forEach(button => {
             button.addEventListener('click', () => {
-                if (button.dataset.command === 'toggle') captureTakePosition();
+                captureTakePosition();
                 if (window.opener) window.opener.postMessage({cmd:button.dataset.command}, '*');
                 button.blur();
             });
@@ -841,7 +841,8 @@ async function startPrompter() {
                 const index = Math.min(range.startOffset, node.length - 1);
                 glyph.setStart(node,index); glyph.setEnd(node,index+1);
                 const rect = glyph.getBoundingClientRect();
-                if (y < rect.top-4*scale || y > rect.bottom+4*scale) continue;
+                const lineHeight = parseFloat(getComputedStyle(el).lineHeight)*scale;
+                if (Math.abs(y-(rect.top+rect.bottom)/2) > lineHeight/2+4*scale) continue;
                 let offset = range.startOffset;
                 const walker = document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
                 while (walker.nextNode() && walker.currentNode !== node) offset += walker.currentNode.length;
@@ -849,6 +850,7 @@ async function startPrompter() {
                 break;
             }
             window.opener.postMessage({cmd:'takePosition',val:point},'*');
+            return point;
         }
         if (${mon.id} === 1) setInterval(captureTakePosition,100);
         (${setupDirectorRoom.toString()})();
@@ -932,6 +934,11 @@ async function startPrompter() {
         window.addEventListener("message", function(e) {
             const cmd = e.data.cmd;
             const val = e.data.val;
+            if (cmd === 'samplePlayback' && e.source === window.opener && ${mon.id} === 1) {
+                captureTakePosition();
+                window.opener.postMessage({cmd:'sampledPlayback',val},'*');
+                return;
+            }
             
             if(cmd === 'updateStyle' && val) {
                 el.style.fontSize = val.size + "px";
@@ -1033,6 +1040,12 @@ function requestPrompterFullscreen() {
     return Promise.allSettled(requests);
 }
 
+function requestPlaybackCommand(cmd, val = null) {
+    const director = childWindows.find(win=>!win.closed && win.name==='VI_MONITOR_1');
+    if (!playbackState.playing && director && !(cmd==='setPlaying' && val!==true)) {
+        director.postMessage({cmd:'samplePlayback',val:{command:cmd,value:val}},'*');
+    } else broadcastCommand(cmd,val);
+}
 function broadcastCommand(cmd, val = null) {
     if (cmd === 'spaceToggle') {
         if (!playbackState.playing && autoTakeArmed && childWindows.some(win=>!win.closed)) {
@@ -1087,12 +1100,20 @@ document.addEventListener("keydown", (e) => {
     else if (e.key === "ArrowDown") { e.preventDefault(); command = 'stepUp'; }
 
     if (command) {
-        broadcastCommand(command);
+        if (['spaceToggle','speedUp','speedDown'].includes(command)) requestPlaybackCommand(command);
+        else broadcastCommand(command);
     }
 });
 
 window.addEventListener("message", (e) => {
     if (childWindows.includes(e.source) && e.data && e.data.cmd) {
+        if (e.data.cmd === 'sampledPlayback') {
+            const request = e.data.val;
+            if (e.source.name==='VI_MONITOR_1' && ['spaceToggle','toggle','speedUp','speedDown','setPlaying'].includes(request?.command)) {
+                broadcastCommand(request.command,request.value);
+            }
+            return;
+        }
         if (['takeStart', 'takeEnd', 'takeExport', 'takeStateRequest', 'takePosition', 'takePrepare', 'takeConfirm', 'takeCancel', 'takeUndo', 'takeReset'].includes(e.data.cmd)) {
             if (e.source.name !== 'VI_MONITOR_1') return;
             if (e.data.cmd === 'takeReset') {
@@ -1128,7 +1149,8 @@ window.addEventListener("message", (e) => {
                 currentEditorRatio = e.data.ratio; 
             }
         } else {
-            broadcastCommand(e.data.cmd, e.data.val);
+            if (['spaceToggle','toggle','speedUp','speedDown','setPlaying'].includes(e.data.cmd)) requestPlaybackCommand(e.data.cmd,e.data.val);
+            else broadcastCommand(e.data.cmd, e.data.val);
         }
     }
 });

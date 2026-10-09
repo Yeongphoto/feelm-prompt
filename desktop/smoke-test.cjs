@@ -142,10 +142,17 @@ async function run({ app, editor, prompts, screen, output }) {
         await editor.webContents.executeJavaScript("(() => {const input=document.getElementById('scriptInput');input.innerHTML+='<div>Edit note</div>';currentCaret={path:[0,0],offset:1500};broadcastCommand('syncCaret',{caret:currentCaret,html:input.innerHTML});})()");
         await waitFor(async () => await first.webContents.executeJavaScript("!!document.querySelector('.script-stamp[data-stamp-id=E1]')"));
         const beforeAutomaticCut = await editor.webContents.executeJavaScript('takeRecorder.snapshot().okMs');
+        const previousStamp = await editor.webContents.executeJavaScript("takeRecorder.snapshot().markers.filter(m=>m.kind==='take').at(-1).id");
+        const gapPoint = await first.webContents.executeJavaScript("(() => {const savedPos=pos,savedHeight=el.style.lineHeight;el.style.lineHeight='2';alignCaret({path:[0,0],offset:1500});pos-=parseFloat(getComputedStyle(el).lineHeight)/2;el.style.top=pos+'px';const point=captureTakePosition();el.style.lineHeight=savedHeight;pos=savedPos;el.style.top=pos+'px';captureTakePosition();return point;})()");
+        assert.ok(gapPoint && Number.isFinite(gapPoint.offset),'missing position in line spacing');
         await first.webContents.executeJavaScript("alignCaret({path:[0,0],offset:1500});captureTakePosition();document.getElementById('playbackToggle').click()");
         await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().canUndo'));
-        await waitFor(async () => await first.webContents.executeJavaScript("!!document.querySelector('.script-stamp.is-excluded[data-stamp-id=T1]') && !!document.querySelector('.timeline-marker[data-stamp-id=T2]:not(.is-excluded)')"));
+        const replacementStamp = await editor.webContents.executeJavaScript("takeRecorder.snapshot().markers.filter(m=>m.kind==='take'&&m.replacement&&m.accepted!==false).at(-1).id");
+        await waitFor(async () => await first.webContents.executeJavaScript(`!!document.querySelector('.script-stamp.is-excluded[data-stamp-id=${previousStamp}]') && !!document.querySelector('.timeline-marker[data-stamp-id=${replacementStamp}]:not(.is-excluded)')`));
         assert.ok(await editor.webContents.executeJavaScript('takeRecorder.snapshot().okMs < '+beforeAutomaticCut));
+        assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-summary-ok').textContent === document.getElementById('room-ok-estimate').textContent"),true);
+        assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-deduction').textContent !== '−00:00:00.000'"),true);
+        report.lineSpacingAndVisibleDeduction = true;
         const stampsPreview = await first.webContents.capturePage();
         fs.writeFileSync(output.replace(/\.json$/, '-stamps.png'),stampsPreview.toPNG());
         await first.webContents.executeJavaScript("document.getElementById('room-undo').click()");

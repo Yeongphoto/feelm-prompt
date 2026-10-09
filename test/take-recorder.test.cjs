@@ -205,3 +205,38 @@ test('same position and forward moves into unread content never deduct automatic
     assert.equal(r.snapshot().okMs,2000);
     assert.equal(r.snapshot().markers.filter(m=>m.replacement).length,0);
 });
+
+test('twenty repeated rereads create T2 through T21 with exact deductions', () => {
+    let now=0;const text='a'.repeat(100);
+    const r=createTakeRecorder({now:()=>now});
+    const at=offset=>r.observe({offset,hash:textFingerprint(text)});
+    r.start({text});at(0);r.setPlayback({playing:true,speed:1});
+    now=1000;at(10);now=2000;at(20);r.setPlayback({playing:false,speed:1});
+    for(let run=2;run<=21;run++) {
+        at(10);r.setPlayback({playing:true,speed:1});
+        const pass=r.snapshot().markers.find(m=>m.id==='T'+run);
+        assert.ok(pass,'missing T'+run);
+        assert.equal(pass.replacement,true);
+        assert.equal(r.snapshot().okMs,1000);
+        assert.equal(r.snapshot().lastDeductionMs,1000);
+        now+=1000;at(20);r.setPlayback({playing:false,speed:1});
+        assert.equal(r.snapshot().okMs,2000);
+    }
+    assert.equal(r.snapshot().readingMs,22000);
+    r.undoReread();assert.equal(r.snapshot().lastDeductionMs,0);
+});
+
+test('a backward restart with no matching old sample still gets a start stamp without false deduction', () => {
+    let now=0;const text='a'.repeat(100);
+    const r=createTakeRecorder({now:()=>now});
+    const at=offset=>r.observe({offset,hash:textFingerprint(text)});
+    r.start({text});at(40);r.setPlayback({playing:true,speed:1});
+    now=1000;at(50);r.setPlayback({playing:false,speed:1});
+    at(10);r.setPlayback({playing:true,speed:1});
+    assert.equal(r.snapshot().markers.find(m=>m.id==='T2').replacement,false);
+    assert.equal(r.snapshot().okMs,1000);
+    assert.match(r.snapshot().notice,/이전 시간 기록이 없어/);
+    now=2000;at(20);r.observe(null);r.setPlayback({playing:false,speed:1});
+    assert.equal(r.snapshot().markers.find(m=>m.id==='T2').stop.offset,20);
+    assert.equal(r.snapshot().markers.find(m=>m.id==='T2').stop.estimated,true);
+});

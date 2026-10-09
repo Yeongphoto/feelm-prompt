@@ -22,6 +22,7 @@ function createTakeRecorder(options = {}) {
     let playback = { playing:false, speed:2 };
     let storageError = '';
     let position = null;
+    let lastPosition = null;
     let pending = null;
     let undo = null;
     let notice = '';
@@ -54,7 +55,8 @@ function createTakeRecorder(options = {}) {
             pending, canUndo:!!(active && undo), notice, positionKnown:!!position,
             markers:last?.markers || [],
             scriptHash:last?.scriptVersions?.at(-1)?.hash,
-            history:takes.filter(t => t !== active).slice(-3).reverse().map(t => ({sessionId:t.sessionId,number:t.number, durationMs:t.durationMs, readingMs:t.readingMs, status:t.status})),
+            lastDeductionMs:(last?.events || []).findLast(e=>e.type==='reread-confirm' || e.type==='reread-undo')?.removedMs || 0,
+            history:takes.filter(t => t !== active).slice(-3).reverse().map(t => ({sessionId:t.sessionId,number:t.number, durationMs:t.durationMs, readingMs:t.readingMs, okMs:t.segments.filter(s=>s.accepted!==false).reduce((sum,s)=>sum+Math.max(0,s.outMs-s.inMs),0), status:t.status})),
             hasRecords:takes.length > 0
         };
     }
@@ -77,6 +79,7 @@ function createTakeRecorder(options = {}) {
             startedAt:wall(), endedAt:null, status:'recording', durationMs:0, readingMs:0,
             scriptHtml:html, scriptVersions:[{id:1,html,text,hash:textFingerprint(text)}], markers:[], segments:[], events:[{type:'start', atMs:0}], reason:null};
         position = null; pending = null; undo = null; notice = '';
+        lastPosition = null;
         passId = null;
         editId = null;
         takes.push(active);
@@ -103,28 +106,30 @@ function createTakeRecorder(options = {}) {
         const resuming = !playback.playing && next.playing && next.speed > 0;
         if (stopping || resuming) editId = null;
         closeSegment('재생 상태 변경');
-        if (active && stopping && position) {
+        const stopPosition = position || lastPosition;
+        if (active && stopping && stopPosition) {
             let pass = active.markers.find(m=>m.id===passId);
             if (!pass) {
                 pass = {id:'T'+(active.markers.filter(m=>m.kind==='take').length+1),kind:'take',accepted:true};
                 active.markers.push(pass); passId = pass.id;
             }
-            pass.stop = {...position,atMs:elapsed()};
-            active.events.push({type:'stamp-stop',atMs:elapsed(),id:pass.id,position:{...position}});
+            pass.stop = {...stopPosition,atMs:elapsed(),estimated:!position};
+            active.events.push({type:'stamp-stop',atMs:elapsed(),id:pass.id,position:{...stopPosition}});
         }
         if (active && resuming && position) {
-            const previous = active.markers.find(m=>m.id===passId)?.stop;
+            const previousPass = active.markers.find(m=>m.id===passId);
+            const previous = previousPass?.stop || previousPass?.start;
             if (previous && previous.revision === position.revision && position.offset < previous.offset) {
                 prepareReread();
-                if (pending && pending.removedMs > 0) {
-                    confirmReread();
-                    const pass = {id:'T'+(active.markers.filter(m=>m.kind==='take').length+1),kind:'take',accepted:true,replacement:true,start:{...position,atMs:elapsed()}};
-                    active.markers.push(pass); passId = pass.id;
-                    notice = pass.id+' 자동 교체 · 기존 낭독 구간을 OK컷에서 제외했습니다.';
-                    active.events.push({type:'stamp-start',atMs:elapsed(),id:pass.id,position:{...position}});
-                }
+                const replacement = !!(pending && pending.removedMs > 0);
+                if (replacement) confirmReread();
+                const pass = {id:'T'+(active.markers.filter(m=>m.kind==='take').length+1),kind:'take',accepted:true,replacement,start:{...position,atMs:elapsed()}};
+                active.markers.push(pass); passId = pass.id;
+                notice = replacement ? pass.id+' 자동 교체 · 기존 낭독 구간을 OK컷에서 제외했습니다.' : pass.id+' 시작 · 이 위치의 이전 시간 기록이 없어 감산하지 않았습니다.';
+                active.events.push({type:'stamp-start',atMs:elapsed(),id:pass.id,replacement,position:{...position}});
             }
         }
+        if (active && resuming && !position) notice = '현재 중앙의 텍스트 위치를 확인할 수 없어 자동 감산하지 않았습니다.';
         playback = {...next};
         if (playback.playing) pending = null;
         if (active) active.events.push({type:'playback', atMs:elapsed(), ...playback});
@@ -138,6 +143,7 @@ function createTakeRecorder(options = {}) {
         sessions.push({id:sessionId,startedAt:wall(),endedAt:null});
         playback = {...playback,playing:false};
         position = null; pending = null; undo = null;
+        lastPosition = null;
         notice = '세션 초기화 완료 · 이전 기록 보관 · Space로 새 기록을 시작하세요.';
         persist(); return snapshot();
     }
@@ -145,6 +151,7 @@ function createTakeRecorder(options = {}) {
         if (!active) return;
         closeSegment(type);
         position = null; pending = null;
+        lastPosition = null;
         active.events.push({type, atMs:elapsed(), value});
         openSegment(value?.caret || null);
         persist();
@@ -178,6 +185,7 @@ function createTakeRecorder(options = {}) {
             active.markers.push(edit); editId = edit.id;
         }
         position = null; pending = null; undo = null;
+        lastPosition = null;
         active.events.push({type:'script-change', atMs:elapsed(), revision,editId:edit.id,change});
         notice = edit.id+' 수정 기록 · 기존 구간과 스탬프 위치를 연결했습니다.';
         openSegment(); persist();
@@ -190,6 +198,7 @@ function createTakeRecorder(options = {}) {
         }
         if (pending && (point.offset !== pending.offset || version.id !== pending.revision)) pending = null;
         position = {offset:point.offset, context:version.text.slice(Math.max(0,point.offset-12),point.offset+40), revision:version.id};
+        lastPosition = position;
         if (segment) segment.samples.push({...position, atMs:elapsed()});
     }
     function prepareReread() {
