@@ -3,13 +3,13 @@ const directorRoomStyles = `
 .room-header { display:flex; justify-content:space-between; align-items:center; gap:12px; cursor:move; touch-action:none; }
 .room-title { font-size:14px; font-weight:700; }
 .room-note { color:#a4afba; font-size:11px; margin-top:5px; }
-.playback-controller button { color:#e8edf2; background:#252c34; border:1px solid #424d59; border-radius:7px; padding:7px 10px; font-size:13px; cursor:pointer; }
+.playback-controller button { box-sizing:border-box; height:36px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; color:#e8edf2; background:#252c34; border:1px solid #424d59; border-radius:7px; padding:0 10px; font:13px/1 "Malgun Gothic",sans-serif; cursor:pointer; }
 .playback-controller button:disabled { opacity:.35; cursor:default; }
 .playback-controller button:focus-visible { outline:2px solid #00e5ff; }
 .playback-main { display:flex; align-items:center; justify-content:center; gap:12px; padding:16px 0 12px; }
-.playback-main button { min-width:38px; font-size:17px; }
+.playback-main button, #room-collapse { width:38px; height:38px; padding:0; font-size:17px; line-height:1; }
 #playbackSpeed { color:#00e5ff; font-size:20px; font-variant-numeric:tabular-nums; }
-#playbackStatus { min-width:46px; text-align:center; }
+#playbackStatus { width:64px; flex:0 0 64px; text-align:center; }
 .room-summary { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; font-size:12px; color:#c7d1dc; margin:4px 0 12px; }
 .room-times { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 .room-time { padding:10px; border-radius:8px; background:#101419; }
@@ -21,6 +21,15 @@ const directorRoomStyles = `
 .room-collapsed .room-details { display:none; }
 .room-collapsed .playback-main { padding:10px 0 4px; }
 .room-collapsed .room-summary { margin:8px 0 0; }
+.room-summary { display:grid; grid-template-columns:1fr; min-height:36px; }
+.room-time strong, .room-summary b { font-family:Consolas,monospace; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.room-time strong { display:block; font-size:20px; line-height:26px; }
+.room-actions { display:grid; grid-template-columns:1fr 1fr; }
+.room-actions button { width:100%; min-width:0; font-size:12px; }
+.room-note { line-height:17px; }
+#room-demo-note { min-height:34px; }
+.room-history { margin-top:12px; border-top:1px solid #35404b; padding-top:8px; font-size:11px; color:#9eacba; }
+.room-history-row { display:flex; justify-content:space-between; gap:8px; padding:4px 0; font-variant-numeric:tabular-nums; }
 `;
 
 const directorRoomMarkup = `
@@ -29,26 +38,28 @@ const directorRoomMarkup = `
         <span class="room-title">MONITOR 1 · 컨트롤룸</span>
         <button id="room-collapse" type="button" aria-expanded="true" aria-controls="room-details" aria-label="컨트롤룸 접기">−</button>
     </div>
-    <div class="room-note">미리보기 · 샘플 시간 · 기록 저장 안 됨</div>
+    <div class="room-note">촬영 경과 기준 · 카메라 TC와 별도</div>
     <div class="playback-main">
         <button id="playbackToggle" type="button" data-command="toggle" aria-label="재생" title="Space">▶</button>
         <button type="button" data-command="speedDown" aria-label="속도 낮추기" title="← 속도 낮추기">−</button>
         <span id="playbackStatus" role="status" aria-live="polite"><strong id="playbackSpeed">2.0</strong></span>
         <button type="button" data-command="speedUp" aria-label="속도 높이기" title="→ 속도 높이기">＋</button>
     </div>
-    <div class="room-summary"><span id="room-take-status" role="status">TAKE 01 · 대기</span><span>촬영 <b id="room-summary-time">00:00:45</b> · OK <b id="room-summary-ok">00:00:35</b></span></div>
+    <div class="room-summary"><span id="room-take-status" role="status">TAKE 00 · 대기</span><span>촬영 <b id="room-summary-time">00:00:00</b> · 낭독 <b id="room-summary-ok">00:00:00</b></span></div>
     <div class="room-details" id="room-details">
         <div class="room-times">
-            <div class="room-time"><span>촬영 경과 · 샘플</span><strong id="room-record-time">00:00:45</strong></div>
-            <div class="room-time"><span>OK컷 예상 · 샘플</span><strong id="room-ok-time">00:00:35</strong></div>
+            <div class="room-time"><span>촬영 경과</span><strong id="room-record-time">00:00:00</strong></div>
+            <div class="room-time"><span>누적 낭독</span><strong id="room-ok-time">00:00:00</strong></div>
         </div>
-        <div class="room-note">누적 낭독 <b>00:00:45</b> · 타이머는 작동하지 않습니다.</div>
+        <div class="room-note">OK컷 감산은 다음 단계 · 역재생은 낭독에서 제외</div>
         <div class="room-actions">
             <button id="room-start" type="button">테이크 시작</button>
             <button id="room-end" type="button" disabled>종료</button>
-            <button id="room-reread" type="button" disabled>여기부터 다시 읽기</button>
+            <button id="room-reread" type="button" disabled title="재독 구간 감산은 다음 단계에 연결합니다.">재독 감산 준비중</button>
+            <button id="room-export" type="button" disabled>기록 내보내기</button>
         </div>
-        <div id="room-demo-note" class="room-note" role="status">버튼 동선을 확인하는 더미입니다.</div>
+        <div id="room-demo-note" class="room-note" role="status">카메라 녹화와 함께 테이크 시작을 누르세요.</div>
+        <div class="room-history" id="room-history">종료된 테이크 없음</div>
         <div class="room-hint">Space 재생 · ←→ 속도 · ↑↓ 줄 이동 · ESC 닫기</div>
     </div>
 </section>`;
@@ -105,32 +116,41 @@ function setupDirectorRoom() {
     addEventListener('resize', fitRoom);
     addEventListener('blur', finishMove);
     fitRoom();
-    let take = 0;
-    let running = false;
-    const status = document.getElementById('room-take-status');
-    const note = document.getElementById('room-demo-note');
-    const start = document.getElementById('room-start');
-    const end = document.getElementById('room-end');
-    const reread = document.getElementById('room-reread');
-    start.addEventListener('click', () => {
-        running = true;
-        take += 1;
-        status.textContent = 'TAKE ' + String(take).padStart(2, '0') + ' · 시작 미리보기';
-        document.getElementById('room-ok-time').textContent = '00:00:35';
-        document.getElementById('room-summary-ok').textContent = '00:00:35';
-        note.textContent = '테이크 시작 더미 · 실제 시간 측정과 저장은 하지 않습니다.';
-        start.disabled = true; end.disabled = false; reread.disabled = false;
+
+    const send = cmd => { if (window.opener) window.opener.postMessage({cmd}, '*'); };
+    const format = ms => {
+        const seconds = Math.floor(Math.max(0, ms) / 1000);
+        return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
+    };
+    function renderTake(state) {
+        document.getElementById('room-take-status').textContent = 'TAKE ' + String(state.number).padStart(2, '0') + (state.recording ? ' · 기록 중' : state.number ? ' · 종료' : ' · 대기');
+        const recording = format(state.durationMs);
+        const reading = format(state.readingMs);
+        document.getElementById('room-record-time').textContent = recording;
+        document.getElementById('room-summary-time').textContent = recording;
+        document.getElementById('room-ok-time').textContent = reading;
+        document.getElementById('room-summary-ok').textContent = reading;
+        document.getElementById('room-start').disabled = state.recording;
+        document.getElementById('room-end').disabled = !state.recording;
+        document.getElementById('room-export').disabled = !state.hasRecords;
+        document.getElementById('room-demo-note').textContent = state.storageError || (state.recording ? '프롬프트를 멈춰도 촬영 경과는 계속 누적됩니다.' : '로컬 자동 저장 · JSON으로 백업할 수 있습니다.');
+        const history = document.getElementById('room-history');
+        history.replaceChildren();
+        if (!state.history.length) history.textContent = '종료된 테이크 없음';
+        state.history.forEach(take => {
+            const row = document.createElement('div'); row.className = 'room-history-row';
+            const label = document.createElement('span');
+            label.textContent = 'TAKE ' + String(take.number).padStart(2, '0') + (take.status === 'interrupted' ? ' · 중단' : '');
+            const time = document.createElement('span'); time.textContent = '촬영 ' + format(take.durationMs) + ' · 낭독 ' + format(take.readingMs);
+            row.append(label, time); history.append(row);
+        });
+        fitRoom();
+    }
+    document.getElementById('room-start').addEventListener('click', () => send('takeStart'));
+    document.getElementById('room-end').addEventListener('click', () => send('takeEnd'));
+    document.getElementById('room-export').addEventListener('click', () => send('takeExport'));
+    addEventListener('message', event => {
+        if (event.source === window.opener && event.data?.cmd === 'takeState') renderTake(event.data.val);
     });
-    reread.addEventListener('click', () => {
-        if (!running) return;
-        document.getElementById('room-ok-time').textContent = '00:00:20';
-        document.getElementById('room-summary-ok').textContent = '00:00:20';
-        note.textContent = '재독 더미 · OK컷 35초 → 20초 예시입니다. 대본 위치는 바뀌지 않습니다.';
-    });
-    end.addEventListener('click', () => {
-        running = false;
-        status.textContent = 'TAKE ' + String(take).padStart(2, '0') + ' · 종료 미리보기';
-        note.textContent = '종료 더미 · 기록은 저장되지 않습니다.';
-        start.disabled = false; end.disabled = true; reread.disabled = true;
-    });
+    send('takeStateRequest');
 }

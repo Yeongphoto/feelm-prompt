@@ -84,12 +84,43 @@ async function run({ app, editor, prompts, screen, output }) {
         assert.equal(first.promptDisplay.id, screen.getDisplayMatching(editor.getBounds()).id);
         report.directorOnEditorDisplay = true;
         await waitFor(async () => await first.webContents.executeJavaScript("Math.abs(document.getElementById('control-room').getBoundingClientRect().right - innerWidth + 24) < 1"));
-        const beforePanel = await first.webContents.executeJavaScript("JSON.stringify({pos, width:stage.offsetWidth, height:stage.offsetHeight, content:el.offsetHeight})");
+        let beforePanel = await first.webContents.executeJavaScript("JSON.stringify({pos, width:stage.offsetWidth, height:stage.offsetHeight, content:el.offsetHeight})");
         await first.webContents.executeJavaScript("document.getElementById('room-collapse').click()");
         assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-details').hidden"), true);
-        await first.webContents.executeJavaScript("document.getElementById('room-collapse').click(); document.getElementById('room-start').click(); document.getElementById('room-reread').click()");
-        assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-ok-time').textContent"), '00:00:20');
+        await first.webContents.executeJavaScript("document.getElementById('room-collapse').click(); document.getElementById('room-start').click()");
+        await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().recording'));
+        await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().durationMs >= 1000'));
+        assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs'), 0);
+        const controlSizes = await first.webContents.executeJavaScript("JSON.stringify([...document.querySelectorAll('.playback-main button, #room-collapse, #playbackStatus')].map(el => {const r=el.getBoundingClientRect(); return [r.width,r.height,getComputedStyle(el).fontSize]}))");
+        await first.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
+        await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs >= 300'));
+        await first.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
+        await waitFor(async () => await first.webContents.executeJavaScript('!playing'));
+        const pausedReading = await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs');
+        const pausedAt = await editor.webContents.executeJavaScript('takeRecorder.snapshot().durationMs');
+        await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().durationMs >= ' + (pausedAt + 350)));
+        assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs'), pausedReading);
+        assert.equal(await first.webContents.executeJavaScript("JSON.stringify([...document.querySelectorAll('.playback-main button, #room-collapse, #playbackStatus')].map(el => {const r=el.getBoundingClientRect(); return [r.width,r.height,getComputedStyle(el).fontSize]}))"), controlSizes);
+        assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-reread').disabled"), true);
         await first.webContents.executeJavaScript("document.getElementById('room-end').click()");
+        await waitFor(async () => await editor.webContents.executeJavaScript('!takeRecorder.snapshot().recording'));
+        assert.equal(await editor.webContents.executeJavaScript("takeRecorder.exportData().takes.at(-1).status"), 'ended');
+        const exportPath = require('node:path').join(require('node:path').dirname(output), 'take-export-test.json');
+        const downloadDone = new Promise(resolve => {
+            editor.webContents.session.once('will-download', (_event, item) => {
+                item.setSavePath(exportPath);
+                item.once('done', (_event, state) => resolve(state));
+            });
+        });
+        await first.webContents.executeJavaScript("document.getElementById('room-export').click()");
+        assert.equal(await downloadDone, 'completed');
+        const exported = JSON.parse(fs.readFileSync(exportPath, 'utf8'));
+        assert.equal(exported.formatVersion, 1);
+        assert.equal(exported.takes.at(-1).status, 'ended');
+        assert.ok(exported.takes.at(-1).readingMs > 0);
+        report.takeJsonExport = true;
+        report.takeTimingAndFixedControlSizes = true;
+        beforePanel = await first.webContents.executeJavaScript("JSON.stringify({pos, width:stage.offsetWidth, height:stage.offsetHeight, content:el.offsetHeight})");
         const handle = await first.webContents.executeJavaScript("(() => { const r=document.getElementById('room-handle').getBoundingClientRect(); return {x:r.left + 30,y:r.top + 12}; })()");
         const panelDx = handle.x > 240 ? -180 : 180;
         first.webContents.debugger.attach('1.3');
@@ -109,7 +140,7 @@ async function run({ app, editor, prompts, screen, output }) {
         await waitFor(async () => await first.webContents.executeJavaScript('innerWidth === ' + originalBounds.width));
         const preview = await first.webContents.capturePage();
         fs.writeFileSync(output.replace(/\.json$/, '-control-room.png'), preview.toPNG());
-        report.directorRoomDummy = true;
+        report.directorRoom = true;
         report.panelDragCollapseAndResize = true;
 
         await first.webContents.executeJavaScript("document.querySelector('[data-command=speedUp]').click()");
@@ -216,9 +247,13 @@ async function run({ app, editor, prompts, screen, output }) {
 
 
 
+        await first.webContents.executeJavaScript("document.getElementById('room-start').click()");
+        await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().recording'));
         [...prompts.keys()][0].close();
         await waitFor(() => prompts.size === 0);
         assert.equal(editor.isDestroyed(), false);
+        await waitFor(async () => await editor.webContents.executeJavaScript('!takeRecorder.snapshot().recording'));
+        assert.equal(await editor.webContents.executeJavaScript("takeRecorder.exportData().takes.at(-1).reason"), '출력 종료');
         report.closeTogether = true;
         await editor.webContents.executeJavaScript('startPrompter()');
         await waitFor(() => prompts.size === count);

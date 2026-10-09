@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5.004</title>
+<title>INVIDE TELEPROMPT 1.5.005</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -224,7 +224,7 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5.004</span>
+        <span class="ver">Editor Ver 1.5.005</span>
     </header>
 
     <div class="editor-card">
@@ -333,6 +333,7 @@
     </div>
 </div>
 
+<script src="take-recorder.js"></script>
 <script src="control-room.js"></script>
 <script>
 // ---------------------------------------------
@@ -343,6 +344,30 @@ document.addEventListener('contextmenu', event => event.preventDefault());
 let childWindows = [];
 let closingPrompters = false;
 const playbackState = { playing: false, speed: 2 };
+const takeStorageKey = 'invide.take-records.v1';
+const takeRecorder = createTakeRecorder({
+    load: () => { try { return JSON.parse(localStorage.getItem(takeStorageKey) || '[]'); } catch (_) { return []; } },
+    save: records => localStorage.setItem(takeStorageKey, JSON.stringify(records))
+});
+function publishTakeState() {
+    const state = takeRecorder.snapshot();
+    childWindows.filter(win => !win.closed && win.name === 'VI_MONITOR_1').forEach(win => win.postMessage({cmd:'takeState', val:state}, '*'));
+}
+let takeSaveTick = 0;
+setInterval(() => {
+    if (++takeSaveTick % 4 === 0) takeRecorder.persist();
+    publishTakeState();
+}, 250);
+addEventListener('beforeunload', () => takeRecorder.end('편집기 종료'));
+function exportTakeRecords() {
+    const data = {...takeRecorder.exportData(), productVersion:document.querySelector('.ver').textContent.replace('Editor Ver ', '')};
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = 'INVIDE-Takes-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json';
+    link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 let savedSelection = null;
 let currentAlign = 'left';
 let currentEditorRatio = 0;
@@ -350,7 +375,8 @@ let currentCaret = null;
 
 function updatePlaybackController() {
     const count = childWindows.filter(win => !win.closed).length;
-    if (!count) playbackState.playing = false;
+    if (!count) { playbackState.playing = false; takeRecorder.end('출력 종료'); }
+    takeRecorder.setPlayback(playbackState);
 
 }
 updatePlaybackController();
@@ -499,6 +525,7 @@ function loadScript(event) {
 }
 
 function closePrompters() {
+    takeRecorder.end('출력 종료');
     if (closingPrompters) return;
     closingPrompters = true;
     const windows = childWindows;
@@ -587,7 +614,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.5.004</title>
+    <title>VI MONITOR ${mon.id} — 1.5.005</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
@@ -895,6 +922,7 @@ function requestPrompterFullscreen() {
 }
 
 function broadcastCommand(cmd, val = null) {
+    if (['syncCaret', 'dragPosition', 'stepUp', 'stepDown'].includes(cmd)) takeRecorder.mark(cmd, cmd === 'syncCaret' ? {caret:val?.caret} : val);
     childWindows = childWindows.filter(win => !win.closed);
     if (['toggle', 'speedUp', 'speedDown', 'setPlaying'].includes(cmd)) {
         const previousSpeed = playbackState.speed;
@@ -908,6 +936,7 @@ function broadcastCommand(cmd, val = null) {
             if (playbackState.speed === 0) playbackState.playing = false;
             else if (previousSpeed === 0) playbackState.playing = childWindows.length > 0;
         }
+        takeRecorder.setPlayback(playbackState);
         cmd = 'playbackState';
         val = { ...playbackState };
         updatePlaybackController();
@@ -938,6 +967,14 @@ document.addEventListener("keydown", (e) => {
 
 window.addEventListener("message", (e) => {
     if (childWindows.includes(e.source) && e.data && e.data.cmd) {
+        if (['takeStart', 'takeEnd', 'takeExport', 'takeStateRequest'].includes(e.data.cmd)) {
+            if (e.source.name !== 'VI_MONITOR_1') return;
+            if (e.data.cmd === 'takeStart') takeRecorder.start({html:document.getElementById('scriptInput').innerHTML, anchor:currentCaret});
+            if (e.data.cmd === 'takeEnd') takeRecorder.end();
+            if (e.data.cmd === 'takeExport') exportTakeRecords();
+            publishTakeState();
+            return;
+        }
         if (e.data.cmd === 'closeAll') {
             closePrompters();
             return;
