@@ -116,6 +116,10 @@ test('native save overwrites chosen file; Save As keeps original; canceled/inval
         nextSave=b;await store.save({contents,saveAs:true});
         assert.ok(saveOptions.defaultPath.endsWith('.prt'));
         assert.deepEqual(saveOptions.filters[0].extensions,['prt']);
+        store.reset();const previousDialogCount=saveDialogs;
+        nextSave=null;assert.equal((await store.save({contents})).canceled,true);
+        assert.equal(saveDialogs,previousDialogCount+1);
+        assert.equal(await fs.readFile(legacy,'utf8'),changed);
         assert.equal((await fs.readdir(folder)).filter(name => name.endsWith('.tmp')).length, 0);
     } finally { await fs.rm(folder, { recursive: true, force: true }); }
 });

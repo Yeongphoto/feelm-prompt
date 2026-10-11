@@ -152,6 +152,31 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         report.projectWebAppInterchange = true;
         report.projectInvalidFileKeepsDocument = true;
         report.projectSaveAsAndCancel = true;
+        const beforeNew=await editor.webContents.executeJavaScript('JSON.stringify(projectFiles.buildProject())');
+        dialog.showMessageBox=async()=>({response:0});
+        assert.equal(await editor.webContents.executeJavaScript('projectFiles.newProject()'),false);
+        assert.equal(await editor.webContents.executeJavaScript('projectFiles.buildProject().records.takes.length'),JSON.parse(beforeNew).records.takes.length);
+        const previousFile=fs.readFileSync(legacyPath,'utf8');
+        dialog.showMessageBox=async()=>({response:1});
+        assert.equal(await editor.webContents.executeJavaScript('projectFiles.newProject()'),true);
+        const fresh=await editor.webContents.executeJavaScript(`({html:document.getElementById('scriptInput').innerHTML,
+            state:takeRecorder.snapshot(),name:document.getElementById('project-name').textContent,dirty:projectFiles.isDirty(),
+            records:JSON.parse(localStorage.getItem(takeStorageKey)).takes.length,speed:playbackState.speed})`);
+        assert.equal(fresh.html,'');assert.equal(fresh.name,'제목 없음.prt');assert.equal(fresh.dirty,false);
+        assert.equal(fresh.state.sessionId,1);assert.equal(fresh.state.number,0);assert.equal(fresh.state.durationMs,0);
+        assert.equal(fresh.state.markers.length,0);assert.equal(fresh.records,0);assert.equal(fresh.speed,1.5);
+        const dialogsBefore=saveDialogCount;nextSave=path.join(path.dirname(output),'새 프로젝트 검증.prt');
+        assert.equal(await editor.webContents.executeJavaScript('projectFiles.saveProject()'),true);
+        assert.equal(saveDialogCount,dialogsBefore+1);assert.equal(fs.readFileSync(legacyPath,'utf8'),previousFile);
+        await web.webContents.executeJavaScript('window.confirm=()=>false;true');
+        assert.equal(await web.webContents.executeJavaScript('projectFiles.newProject()'),false);
+        await web.webContents.executeJavaScript('window.confirm=()=>true;true');
+        assert.equal(await web.webContents.executeJavaScript('projectFiles.newProject()'),true);
+        assert.equal(await web.webContents.executeJavaScript('projectFiles.buildProject().records.takes.length'),0);
+        await web.webContents.executeJavaScript('window.webPickerCount=0;window.showSaveFilePicker=async()=>{window.webPickerCount++;return window.webHandle;};true');
+        assert.equal(await web.webContents.executeJavaScript('projectFiles.saveProject()'),true);
+        assert.equal(await web.webContents.executeJavaScript('webPickerCount'),1);
+        report.newProjectResetsDocumentRecordsAndDestination=true;
     } finally {
         dialog.showSaveDialog = originals.save; dialog.showOpenDialog = originals.open; dialog.showMessageBox = originals.confirm;
         if (web && !web.isDestroyed()) web.destroy();

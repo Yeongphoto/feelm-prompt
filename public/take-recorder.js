@@ -88,8 +88,8 @@ function createTakeRecorder(options = {}) {
         records.forEach(t => { t.okMs = t.segments.filter(s => s.accepted !== false).reduce((sum,s) => sum+Math.max(0,s.outMs-s.inMs),0); });
         return {formatVersion:4, kind:'teleprompter-elapsed-time', exportedAt:wall(), currentSession:sessionId, sessions, takes:records};
     }
-    function persist() {
-        if (!takes.length && sessions.length === 1) return;
+    function persist(force = false) {
+        if (!force && !takes.length && sessions.length === 1) return;
         try { save(exportData()); storageError = ''; }
         catch (_) { storageError = '자동 저장 실패 · JSON으로 기록을 내보내세요.'; }
     }

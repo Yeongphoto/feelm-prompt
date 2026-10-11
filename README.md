@@ -1,16 +1,17 @@
 # INVIDE Teleprompter
 
-1.5.018은 저장 행의 디스켓·겹친 디스켓·폴더 아이콘, 오른쪽 HTML 가져오기/내보내기, 한 줄 서식 툴바를 제공합니다. 웹·앱 공통 프로젝트 파일은 .prt로 저장하며 기존 .invide 파일도 불러옵니다. 빌드는 release/1.5.018/에 생성합니다.
+1.5.019는 + 새 프로젝트와 더 단순한 저장 SVG 아이콘을 제공합니다. 새 프로젝트는 빈 대본·새 기록·새 저장 대상으로 시작하며 출력 설정은 유지합니다. 웹·앱 공통 파일은 .prt입니다. 빌드는 release/1.5.019/에 생성합니다.
 
 
 
-현재 버전은 **1.5.018**(내부 패키지 1.5.18)입니다. 속도는 -1~5, 0.5 단위이며 기존 속도 1의 이동량은 새 속도 2에 해당합니다. 0은 일시정지이고 Space/재생 버튼으로 0.5 재생을 시작합니다. 음수는 역재생입니다. 변경 내역은 [CHANGELOG.md](CHANGELOG.md), 버전 관리 규칙은 [AGENTS.md](AGENTS.md)를 참고하세요. `npm run version:sync`는 패키지 버전에서 화면 표시와 배포 파일명을 맞추며 앱 빌드와 운영 배포 전에 자동 실행됩니다.
+현재 버전은 **1.5.019**(내부 패키지 1.5.19)입니다. 속도는 -1~5, 0.5 단위이며 기존 속도 1의 이동량은 새 속도 2에 해당합니다. 0은 일시정지이고 Space/재생 버튼으로 0.5 재생을 시작합니다. 음수는 역재생입니다. 변경 내역은 [CHANGELOG.md](CHANGELOG.md), 버전 관리 규칙은 [AGENTS.md](AGENTS.md)를 참고하세요. `npm run version:sync`는 패키지 버전에서 화면 표시와 배포 파일명을 맞추며 앱 빌드와 운영 배포 전에 자동 실행됩니다.
 
 출력창에서 마우스 왼쪽 버튼을 누르고 위아래로 드래그하면 대본을 밀어 이동할 수 있습니다. 텍스트 선택은 비활성화되고 모든 출력창에 같은 대본 위치가 적용됩니다. 화면 축소와 상하 반전도 반영하며, 재생 중에는 드래그하는 동안 잠시 멈췄다가 놓으면 이어서 재생합니다. 컨트롤러 버튼에서는 드래그를 시작하지 않습니다.
 
-## 프로젝트 파일 저장과 불러오기 (1.5.018)
+## 프로젝트 파일 저장과 불러오기 (1.5.019)
 
 - 편집기 상단의 **저장**(Ctrl+S), **다른 이름으로 저장**(Ctrl+Shift+S), **불러오기**(Ctrl+O)를 사용합니다. 대본 편집 중에도 단축키가 작동합니다.
+- **+ 새 프로젝트**는 빈 대본과 시간·테이크가 0인 새 기록으로 시작합니다. 출력 설정은 유지하며 미저장 변경은 확인합니다. 저장 위치도 초기화되므로 첫 저장에서 새 파일 위치를 선택합니다.
 - `.prt` 파일 하나에 대본과 출력 설정, 편집 위치, 모든 세션·TAKE·T/E 스탬프·낭독 구간·감산 이력을 저장합니다. 웹과 앱에서 같은 파일을 서로 불러올 수 있습니다.
 - 앱은 처음 저장할 때 위치를 선택하고 이후 같은 파일에 저장합니다. 다른 이름으로 저장은 새 파일을 만들고 이후 저장 대상을 그 파일로 바꿉니다.
 - HTTPS 또는 localhost의 지원되는 Chrome/Edge도 파일 선택과 덮어쓰기를 사용합니다. 미지원 브라우저는 파일 다운로드와 선택으로 동작하며, 다른 이름으로 저장에서 파일 이름을 입력할 수 있습니다. 다운로드 완료는 페이지가 확인하지 못하므로 실제 다운로드된 파일을 확인하세요.
@@ -31,7 +32,7 @@ MONITOR 1~3을 선택하여 최대 세 화면에 출력합니다. MONITOR 1은 �
 
 편집기에서 커서를 놓으면 해당 텍스트가 두 출력창의 중앙 가이드선에 정렬됩니다. 글자 크기, 줄바꿈, 반전 설정에 관계없이 텍스트 위치를 기준으로 맞추며, 재생 중에 커서를 이동하면 해당 위치부터 재생을 이어갑니다.
 
-This repository contains the editable **1.5.018** teleprompter web source, its Windows Electron app, and the configuration for the existing Firebase Hosting project.
+This repository contains the editable **1.5.019** teleprompter web source, its Windows Electron app, and the configuration for the existing Firebase Hosting project.
 
 ## Files
 
@@ -97,8 +98,8 @@ MONITOR 1은 START 시 편집기가 있는 화면에 배치됩니다. MONITOR 2�
 
 빌드 결과는 `release/`에 생성됩니다.
 
-- `INVIDE-Teleprompter-1.5.018-x64-Setup.exe`: Windows 설치 프로그램
-- `INVIDE-Teleprompter-1.5.018-x64-Portable.zip`: 압축을 풀고 `INVIDE Teleprompter.exe`를 실행하는 설치 없는 프로그램
+- `INVIDE-Teleprompter-1.5.019-x64-Setup.exe`: Windows 설치 프로그램
+- `INVIDE-Teleprompter-1.5.019-x64-Portable.zip`: 압축을 풀고 `INVIDE Teleprompter.exe`를 실행하는 설치 없는 프로그램
 
 앱에는 HTML이 포함되어 인터넷 없이 실행할 수 있습니다. 웹 업데이트는 `npm run deploy`, 앱 업데이트는 다시 빌드한 실행 파일 배포로 반영합니다. 웹 주소를 Chrome에서 열면 Chrome의 권한 조건이 그대로 적용됩니다. 실행 파일은 현재 코드 서명 인증서 없이 빌드합니다.
 

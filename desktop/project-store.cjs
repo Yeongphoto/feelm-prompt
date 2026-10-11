@@ -50,6 +50,7 @@ function createProjectStore({ dialog, parent, initialPath = null }) {
         currentPath = pendingOpen.path;
         pendingOpen = null;
     }
-    return { save, open, acceptOpen };
+    function reset() { currentPath = null; pendingOpen = null; }
+    return { save, open, acceptOpen, reset };
 }
 module.exports = { createProjectStore };

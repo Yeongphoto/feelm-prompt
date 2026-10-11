@@ -106,12 +106,17 @@ ipcMain.handle('teleprompter:project-accept-open', (event, token) => {
     requireEditor(event);
     projectStore.acceptOpen(token);
 });
-ipcMain.handle('teleprompter:project-confirm-replace', async event => {
+ipcMain.handle('teleprompter:project-new', event => {
     requireEditor(event);
+    projectStore.reset();
+});
+ipcMain.handle('teleprompter:project-confirm-replace', async (event, action) => {
+    requireEditor(event);
+    const creating = action === 'new';
     const result = await dialog.showMessageBox(editor, {
-        type: 'question', title: '프로젝트 불러오기',
-        message: '저장하지 않은 변경사항이 있습니다. 저장하지 않고 선택한 프로젝트를 불러올까요?',
-        buttons: ['취소', '불러오기'], defaultId: 0, cancelId: 0
+        type: 'question', title: creating ? '새 프로젝트' : '프로젝트 불러오기',
+        message: creating ? '저장하지 않은 변경사항이 있습니다. 저장하지 않고 새 프로젝트를 만들까요?' : '저장하지 않은 변경사항이 있습니다. 저장하지 않고 선택한 프로젝트를 불러올까요?',
+        buttons: ['취소', creating ? '새 프로젝트' : '불러오기'], defaultId: 0, cancelId: 0
     });
     return result.response === 1;
 });

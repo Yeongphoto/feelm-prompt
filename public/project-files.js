@@ -5,6 +5,7 @@
     const nameLabel = document.getElementById('project-name');
     const statusLabel = document.getElementById('project-status');
     const buttons = ['project-save', 'project-save-as', 'project-open'].map(id => document.getElementById(id));
+    const newButton = document.getElementById('project-new');
     let name = '제목 없음.prt';
     let createdAt = new Date().toISOString();
     let fileHandle = null;
@@ -61,7 +62,7 @@
         return JSON.stringify([project.script, project.settings, project.view, records]);
     }
     // A fresh default document is not an unsaved edit until the user changes it.
-    const initialSignature = signature();
+    let initialSignature = signature();
     function isDirty() { return signature() !== (savedSignature ?? initialSignature); }
     function refreshStatus() {
         if (busy || error) return;
@@ -75,6 +76,7 @@
     function setBusy(value, label = '') {
         busy = value;
         buttons.forEach(button => button.disabled = value);
+        newButton.disabled = value;
         if (value) { error = ''; statusLabel.dataset.state = 'busy'; statusLabel.textContent = label; }
         else refreshStatus();
     }
@@ -225,6 +227,32 @@
         } catch (cause) { if (cause.name !== 'AbortError') reportError(cause); return false; }
         finally { setBusy(false); buttons.forEach(button => button.blur()); }
     }
+    async function newProject() {
+        if (busy) return false;
+        setBusy(true, '새 프로젝트 준비 중…');
+        try {
+            if (isDirty()) {
+                const accepted = desktop ? await desktop.confirmProjectReplace('new')
+                    : window.confirm('저장하지 않은 변경사항이 있습니다. 저장하지 않고 새 프로젝트를 만들까요?');
+                if (!accepted) return false;
+            }
+            const project = buildProject();
+            const now = new Date().toISOString();
+            project.script = {html:''}; project.view = {editorRatio:0,caret:null};
+            project.records = {kind:'teleprompter-elapsed-time',formatVersion:4,exportedAt:now,currentSession:1,
+                sessions:[{id:1,startedAt:now,endedAt:null}],takes:[]};
+            project.createdAt = now;
+            if (desktop) await desktop.newProject();
+            applyProject(project);
+            takeRecorder.persist(true);
+            fileHandle = null; savedSignature = null; downloadSignature = null; hasFilename = false;
+            name = '제목 없음.prt'; nameLabel.title = name;
+            initialSignature = signature();
+            return true;
+        } catch (cause) { reportError(cause); return false; }
+        finally { setBusy(false); newButton.blur(); }
+    }
+    newButton.addEventListener('click', newProject);
     buttons[0].addEventListener('click', () => saveProject());
     buttons[1].addEventListener('click', () => saveProject(true));
     buttons[2].addEventListener('click', loadProject);
@@ -243,6 +271,6 @@
         if (isDirty()) { event.preventDefault(); event.returnValue = ''; }
         else takeRecorder.end('편집기 종료');
     });
-    window.projectFiles = { buildProject, applyProject, saveProject, loadProject, isDirty, refreshStatus, sanitizeScript };
+    window.projectFiles = { buildProject, applyProject, saveProject, loadProject, newProject, isDirty, refreshStatus, sanitizeScript };
     refreshStatus();
 })();

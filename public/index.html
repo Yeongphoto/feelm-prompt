@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5.018</title>
+<title>INVIDE TELEPROMPT 1.5.019</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -221,8 +221,9 @@
 
     .sync-info { font-size: 11px; color: #00e5ff; opacity: 0.8; }
     .project-bar { display:flex; align-items:center; flex-wrap:nowrap; gap:12px; padding:10px 16px; border-bottom:1px solid var(--border-color); overflow-x:auto; }
-    .project-bar button { height:34px; flex-shrink:0; gap:7px; font-size:12px; white-space:nowrap; }
-    .file-icon { width:20px; height:20px; display:block; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+    .project-bar button { height:36px; box-sizing:border-box; padding:0 10px; flex-shrink:0; gap:7px; font-size:12px; line-height:20px; white-space:nowrap; }
+    .project-bar button > span { display:flex; align-items:center; height:20px; line-height:20px; }
+    .file-icon { width:20px; height:20px; display:block; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
     .project-separator { width:1px; height:24px; background:#3c3c45; flex-shrink:0; }
     .project-bar button:disabled { opacity:0.45; cursor:wait; }
     .project-info { margin-left:auto; min-width:120px; max-width:50%; display:flex; align-items:center; gap:10px; font-size:12px; }
@@ -239,14 +240,15 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5.018</span>
+        <span class="ver">Editor Ver 1.5.019</span>
     </header>
 
     <div class="editor-card">
         <div class="project-bar" aria-label="프로젝트 파일">
             <div class="tool-group project-actions">
-                <button class="tool-btn" id="project-save" title="프로젝트 저장 (Ctrl+S)"><svg class="file-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3.5h13l3.5 3.5v13.5h-17v-17Z"/><path d="M7 3.5v6h9v-6M7 20.5v-7h10v7M13 5.5v2"/></svg><span>저장</span></button>
-                <button class="tool-btn" id="project-save-as" title="다른 이름으로 저장 (Ctrl+Shift+S)"><svg class="file-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 16.5v-14h11l3 3v1M7.5 7.5h11l3 3v11h-14v-14Z"/><path d="M10.5 7.5v5h7v-5M10.5 21.5v-5h8v5M5.5 2.5v4h5v-4"/></svg><span>다른 이름으로 저장</span></button>
+                <button class="tool-btn" id="project-new" title="빈 대본과 새 기록으로 프로젝트 시작"><svg class="file-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>새 프로젝트</span></button>
+                <button class="tool-btn" id="project-save" title="프로젝트 저장 (Ctrl+S)"><svg class="file-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12l3 3v13H4V4h1Z"/><path d="M8 4v5h8V4M8 20v-6h8v6"/></svg><span>저장</span></button>
+                <button class="tool-btn" id="project-save-as" title="다른 이름으로 저장 (Ctrl+Shift+S)"><svg class="file-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h11l4 4v11M3 6h11l4 4v11H3V6Z"/><path d="M6 6v5h6V6M6 21v-6h9v6"/></svg><span>다른 이름으로 저장</span></button>
                 <button class="tool-btn" id="project-open" title="프로젝트 불러오기 (Ctrl+O)"><svg class="file-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V5.5h6l2 2h10V11M3 10.5h19l-3 9H3l-1-9Z"/></svg><span>불러오기</span></button>
             </div>
             <input type="file" id="project-input" accept=".prt,.invide" hidden>
@@ -645,7 +647,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.5.018</title>
+    <title>VI MONITOR ${mon.id} — 1.5.019</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
