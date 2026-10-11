@@ -4,9 +4,9 @@ const path = require('node:path');
 const { BrowserWindow } = require('electron');
 
 async function runProjectSmoke({ editor, dialog, output, report }) {
-    const a = path.join(path.dirname(output), '프로젝트 저장 검증.invide');
-    const b = path.join(path.dirname(output), '프로젝트 다른 이름 검증.invide');
-    const bad = path.join(path.dirname(output), '프로젝트 오류 검증.invide');
+    const a = path.join(path.dirname(output), '프로젝트 저장 검증.prt');
+    const b = path.join(path.dirname(output), '프로젝트 다른 이름 검증.prt');
+    const bad = path.join(path.dirname(output), '프로젝트 오류 검증.prt');
     let nextSave = a, nextOpen = a, saveDialogCount = 0;
     const originals = { save: dialog.showSaveDialog, open: dialog.showOpenDialog, confirm: dialog.showMessageBox };
     dialog.showSaveDialog = async () => { saveDialogCount++; return nextSave ? { canceled: false, filePath: nextSave } : { canceled: true }; };
@@ -14,6 +14,26 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
     dialog.showMessageBox = async () => ({ response: 1 });
     let web;
     try {
+        const layout=await editor.webContents.executeJavaScript(`(() => {
+            const bar=document.querySelector('.project-bar'),toolbar=document.querySelector('.toolbar');
+            const centers=[...toolbar.querySelectorAll('.tool-group')].map(el=>{const r=el.getBoundingClientRect();return r.top+r.height/2;});
+            return {htmlInBar:!!bar.querySelector('.html-actions')&&!toolbar.querySelector('.html-actions'),
+                separator:!!bar.querySelector('[aria-orientation="vertical"]'),
+                icons:['project-save','project-save-as','project-open'].every(id=>!!document.getElementById(id).querySelector('svg')),
+                sameRow:Math.max(...centers)-Math.min(...centers)<1,fits:toolbar.scrollWidth<=toolbar.clientWidth+1};
+        })()`);
+        assert.ok(Object.values(layout).every(Boolean),JSON.stringify(layout));
+        const originalBounds=editor.getBounds();
+        editor.setSize(900,960);
+        await editor.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+        assert.equal(await editor.webContents.executeJavaScript(`(() => {
+            const toolbar=document.querySelector('.toolbar');const rows=[...toolbar.querySelectorAll('.tool-group')].map(el=>el.getBoundingClientRect().top);
+            const last=document.getElementById('globalMargin');toolbar.scrollLeft=toolbar.scrollWidth;
+            return Math.max(...rows)-Math.min(...rows)<3 && last.getBoundingClientRect().right<=toolbar.getBoundingClientRect().right;
+        })()`),true);
+        editor.setBounds(originalBounds);
+        await editor.webContents.executeJavaScript("document.querySelector('.toolbar').scrollLeft=0;new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
+        report.fileIconsAndSingleRowToolbar=true;
         await editor.webContents.executeJavaScript(`(() => {
             childWindows=[];takeRecorder.end('프로젝트 저장 검증 준비');
             const el=document.getElementById('scriptInput'); el.innerHTML='<div><b>프로젝트 대본 한글</b><br><u>두 번째 줄</u></div>';
@@ -73,7 +93,7 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
             window.fileText=${JSON.stringify(original)};
             window.confirm=()=>true;
             window.webPickerCount=0;
-            window.webHandle={name:'웹 호환 검증.invide',getFile:async()=>new File([window.fileText],'웹 호환 검증.invide'),
+            window.webHandle={name:'웹 호환 검증.prt',getFile:async()=>new File([window.fileText],'웹 호환 검증.prt'),
                 createWritable:async()=>({write:async text=>window.fileText=text,close:async()=>{},abort:async()=>{}})};
             window.showOpenFilePicker=async()=>[window.webHandle];
             window.showSaveFilePicker=async()=>{window.webPickerCount++;return window.webHandle;};
@@ -88,6 +108,10 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         fs.writeFileSync(b, webContents); nextOpen = b;
         assert.equal(await editor.webContents.executeJavaScript('projectFiles.loadProject()'), true);
         assert.equal(await editor.webContents.executeJavaScript('projectFiles.buildProject().script.html'), restored.html);
+        const legacyPath=path.join(path.dirname(output),'이전 형식 호환 검증.invide');
+        fs.writeFileSync(legacyPath,webContents);nextOpen=legacyPath;
+        assert.equal(await editor.webContents.executeJavaScript('projectFiles.loadProject()'),true);
+        report.legacyInvideProjectOpen=true;
         await editor.webContents.executeJavaScript('startPrompter()');
         let director;
         for (let attempt=0;attempt<50;attempt++) {
@@ -113,11 +137,11 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
             const p=projectFiles.buildProject();p.script.html='<div onclick="window.injected=1"><b>안전 대본</b><script>window.injected=1</script><img src=x onerror="window.injected=1"></div>';
             projectFiles.applyProject(p);return !window.injected&&!document.getElementById('scriptInput').querySelector('script,img,[onclick]');
         })()`), true);
-        const fallbackPath=path.join(path.dirname(output),'웹 다운로드 검증.invide');
+        const fallbackPath=path.join(path.dirname(output),'웹 다운로드 검증.prt');
         const downloaded=new Promise(resolve=>web.webContents.session.once('will-download',(_event,item)=>{
             item.setSavePath(fallbackPath);item.once('done',(_e,state)=>resolve(state));
         }));
-        await web.webContents.executeJavaScript("window.showSaveFilePicker=undefined;window.showOpenFilePicker=undefined;window.prompt=()=> '웹 다운로드 검증.invide';true");
+        await web.webContents.executeJavaScript("window.showSaveFilePicker=undefined;window.showOpenFilePicker=undefined;window.prompt=()=> '웹 다운로드 검증.prt';true");
         assert.equal(await web.webContents.executeJavaScript('projectFiles.saveProject(true)'),true);
         assert.equal(await downloaded,'completed');
         require('../public/project-format.js').parse(fs.readFileSync(fallbackPath,'utf8'));

@@ -6,19 +6,21 @@ const format = require('../public/project-format.js');
 function createProjectStore({ dialog, parent, initialPath = null }) {
     let currentPath = initialPath;
     let pendingOpen = null;
-    const filters = [{ name: 'INVIDE 프로젝트', extensions: ['invide'] }];
-    async function save({ contents, saveAs = false, suggestedName = '제목 없음.invide' }) {
+    const saveFilters = [{ name: 'INVIDE 프로젝트', extensions: ['prt'] }];
+    const openFilters = [{ name: 'INVIDE 프로젝트', extensions: ['prt', 'invide'] }];
+    async function save({ contents, saveAs = false, suggestedName = '제목 없음.prt' }) {
         if (Buffer.byteLength(contents, 'utf8') > format.MAX_BYTES) throw new Error('프로젝트 파일은 50MB 이하만 저장할 수 있습니다.');
         format.parse(contents);
         let target = currentPath;
         if (saveAs || !target) {
             const result = await dialog.showSaveDialog(parent(), {
-                title: saveAs ? '프로젝트 다른 이름으로 저장' : '프로젝트 저장', filters,
-                defaultPath: currentPath || path.basename(suggestedName), properties: ['showOverwriteConfirmation']
+                title: saveAs ? '프로젝트 다른 이름으로 저장' : '프로젝트 저장', filters:saveFilters,
+                defaultPath: (currentPath || path.basename(suggestedName)).replace(/\.invide$/i,'.prt'), properties: ['showOverwriteConfirmation']
             });
             if (result.canceled || !result.filePath) return { canceled: true };
             target = result.filePath;
-            if (!target.toLowerCase().endsWith('.invide')) target += '.invide';
+            target = target.replace(/\.invide$/i,'.prt');
+            if (!target.toLowerCase().endsWith('.prt')) target += '.prt';
         }
         const temporary = path.join(path.dirname(target), '.' + path.basename(target) + '.' + randomUUID() + '.tmp');
         try {
@@ -32,7 +34,7 @@ function createProjectStore({ dialog, parent, initialPath = null }) {
     }
     async function open() {
         const result = await dialog.showOpenDialog(parent(), {
-            title: '프로젝트 불러오기', filters, properties: ['openFile']
+            title: '프로젝트 불러오기', filters:openFilters, properties: ['openFile']
         });
         if (result.canceled || !result.filePaths?.length) return { canceled: true };
         const target = result.filePaths[0];

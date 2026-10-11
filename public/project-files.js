@@ -5,7 +5,7 @@
     const nameLabel = document.getElementById('project-name');
     const statusLabel = document.getElementById('project-status');
     const buttons = ['project-save', 'project-save-as', 'project-open'].map(id => document.getElementById(id));
-    let name = '제목 없음.invide';
+    let name = '제목 없음.prt';
     let createdAt = new Date().toISOString();
     let fileHandle = null;
     let savedSignature = null;
@@ -135,7 +135,8 @@
         createdAt = typeof project.createdAt === 'string' ? project.createdAt : new Date().toISOString();
         publishTakeState();
     }
-    const pickerTypes = [{ description: 'INVIDE 프로젝트', accept: { 'application/json': ['.invide'] } }];
+    const savePickerTypes = [{ description: 'INVIDE 프로젝트', accept: { 'application/json': ['.prt'] } }];
+    const openPickerTypes = [{ description: 'INVIDE 프로젝트', accept: { 'application/json': ['.prt','.invide'] } }];
     async function saveProject(saveAs = false) {
         if (busy) return false;
         setBusy(true, '저장 중…');
@@ -143,15 +144,16 @@
             let target = fileHandle;
             if (!desktop && saveAs) target = null;
             if (!desktop && window.showSaveFilePicker && isSecureContext && (saveAs || !target)) {
-                target = await window.showSaveFilePicker({ suggestedName: name, types: pickerTypes });
+                target = await window.showSaveFilePicker({ suggestedName: name.replace(/\.invide$/i,'.prt'), types: savePickerTypes });
             }
             let downloadName = name;
             if (!desktop && !target && (saveAs || !hasFilename)) {
-                const requested = window.prompt('프로젝트 파일 이름', name);
+                const requested = window.prompt('프로젝트 파일 이름', name.replace(/\.invide$/i,'.prt'));
                 if (requested === null) return false;
                 downloadName = requested.trim().replace(/[\\/:*?"<>|]/g, '_');
                 if (!downloadName) throw new Error('프로젝트 파일 이름을 입력하세요.');
-                if (!downloadName.toLowerCase().endsWith('.invide')) downloadName += '.invide';
+                downloadName = downloadName.replace(/\.invide$/i,'.prt');
+                if (!downloadName.toLowerCase().endsWith('.prt')) downloadName += '.prt';
             }
             const project = buildProject();
             const contents = format.stringify(project);
@@ -201,7 +203,7 @@
             } else {
                 let handle = null, file;
                 if (window.showOpenFilePicker && isSecureContext) {
-                    [handle] = await window.showOpenFilePicker({ types: pickerTypes, multiple: false });
+                    [handle] = await window.showOpenFilePicker({ types: openPickerTypes, multiple: false });
                     file = await handle.getFile();
                 } else file = await chooseFallbackFile();
                 if (!file) return false;

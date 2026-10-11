@@ -81,10 +81,10 @@ test('an ended take after a recovered take is not resumed', () => {
 });
 test('native save overwrites chosen file; Save As keeps original; canceled/invalid open preserves destination', async () => {
     const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'invide-project-'));
-    const a = path.join(folder, '원본.invide'), b = path.join(folder, '다른 이름.invide'), invalid = path.join(folder, 'invalid.invide');
-    let nextSave = a, nextOpen = a, saveDialogs = 0;
+    const a = path.join(folder, '원본.prt'), b = path.join(folder, '다른 이름.prt'), invalid = path.join(folder, 'invalid.prt');
+    let nextSave = a, nextOpen = a, saveDialogs = 0, saveOptions;
     const store = createProjectStore({ parent: () => null, dialog: {
-        showSaveDialog: async () => { saveDialogs++; return nextSave ? { filePath: nextSave } : { canceled: true }; },
+        showSaveDialog: async (_parent, options) => { saveDialogs++; saveOptions=options; return nextSave ? { filePath: nextSave } : { canceled: true }; },
         showOpenDialog: async () => nextOpen ? { filePaths: [nextOpen] } : { canceled: true }
     } });
     try {
@@ -108,6 +108,14 @@ test('native save overwrites chosen file; Save As keeps original; canceled/inval
         await store.save({ contents }); assert.equal(await fs.readFile(a, 'utf8'), changed);
         store.acceptOpen(opened.token); await store.save({ contents });
         assert.equal(await fs.readFile(a, 'utf8'), contents);
+        const legacy=path.join(folder,'이전 형식.invide');
+        await fs.writeFile(legacy,contents);nextOpen=legacy;
+        store.acceptOpen((await store.open()).token);
+        await store.save({contents:changed});
+        assert.equal(await fs.readFile(legacy,'utf8'),changed);
+        nextSave=b;await store.save({contents,saveAs:true});
+        assert.ok(saveOptions.defaultPath.endsWith('.prt'));
+        assert.deepEqual(saveOptions.filters[0].extensions,['prt']);
         assert.equal((await fs.readdir(folder)).filter(name => name.endsWith('.tmp')).length, 0);
     } finally { await fs.rm(folder, { recursive: true, force: true }); }
 });
