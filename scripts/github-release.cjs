@@ -23,12 +23,12 @@ function gh(args, allowFailure = false) {
 const existing = gh(['release', 'view', tag, '--repo', repo, '--json', 'isDraft'], true);
 if (!existing.status && !JSON.parse(existing.stdout).isDraft) throw new Error('Already published; use a new version.');
 const notes = path.join(dir, 'release-notes.md');
-const changelog = fs.readFileSync(path.resolve(__dirname, '..', 'CHANGELOG.md'), 'utf8');
-const section = changelog.split('## ' + display + ' — ')[1]?.split('\n## ')[0];
-if (!section) throw new Error('Missing changelog section');
-fs.writeFileSync(notes, '# INVIDE Teleprompter ' + display + '\n\n' + section.split('\n').slice(1).join('\n').trim()
+require('./check-release-notes.cjs');
+const userNotes = require('../public/update-notes.json');
+fs.writeFileSync(notes, '# INVIDE Teleprompter ' + display + '\n\n' + userNotes.summary + '\n\n' + userNotes.changes.map(item => '- ' + item).join('\n')
     + '\n\n자동 업데이트는 Setup으로 설치한 앱에서 지원합니다. 포터블 ZIP은 수동 교체하세요.\n');
 if (existing.status) gh(['release', 'create', tag, '--repo', repo, '--target', 'main', '--draft', '--title', 'INVIDE Teleprompter ' + display, '--notes-file', notes]);
+else gh(['release', 'edit', tag, '--repo', repo, '--notes-file', notes]);
 gh(['release', 'upload', tag, '--repo', repo, '--clobber', ...files]);
 if (process.argv.includes('--publish')) gh(['release', 'edit', tag, '--repo', repo, '--draft=false', '--latest']);
 console.log(gh(['release', 'view', tag, '--repo', repo, '--json', 'url', '--jq', '.url']).stdout.trim());

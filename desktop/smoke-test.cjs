@@ -433,6 +433,7 @@ async function run({ app, editor, prompts, screen, dialog, output }) {
         report.escapeHandler = true;
         report.restart = true;
         await require('./project-smoke.cjs').runProjectSmoke({editor,dialog,output,report});
+        await require('./update-smoke.cjs').run({editor,output,report});
         report.ok = true;
     } catch (error) {
         report.error = error.stack;

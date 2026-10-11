@@ -1,7 +1,7 @@
 {
   "name": "invide-teleprompter-hosting",
   "private": true,
-  "version": "1.6.2",
+  "version": "1.6.3",
   "description": "INVIDE Teleprompter Firebase Hosting site",
   "main": "desktop/main.cjs",
   "author": "INVIDE",
@@ -19,7 +19,7 @@
     "deploy": "firebase deploy --only hosting",
     "preview": "firebase hosting:channel:deploy preview",
     "version:sync": "node scripts/sync-version.cjs",
-    "prebuild:desktop": "npm run version:sync",
+    "prebuild:desktop": "npm run version:sync && node scripts/check-release-notes.cjs",
     "predeploy": "npm run version:sync",
     "test": "node --test test/*.test.cjs",
     "release:github": "node scripts/github-release.cjs"
@@ -41,12 +41,12 @@
         "zip"
       ],
       "signAndEditExecutable": false,
-      "artifactName": "INVIDE-Teleprompter-1.6.002-${arch}-Portable.${ext}"
+      "artifactName": "INVIDE-Teleprompter-1.6.003-${arch}-Portable.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "INVIDE-Teleprompter-1.6.002-${arch}-Setup.exe",
+      "artifactName": "INVIDE-Teleprompter-1.6.003-${arch}-Setup.exe",
       "include": "desktop/installer.nsh"
     },
     "publish": [

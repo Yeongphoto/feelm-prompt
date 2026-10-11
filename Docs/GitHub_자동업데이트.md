@@ -11,6 +11,8 @@
 
 ## 릴리즈 준비 및 게시
 
+사용자용 변경 설명은 `public/update-notes.json`에서 관리합니다. 이번 버전의 요약과 사용자가 체감하는 변화 3~6개를 작성하고 표시 버전을 맞춥니다. 빌드 검사와 릴리즈 게시 명령에서 이를 확인합니다. 개발용 CHANGELOG는 별도로 유지하며 릴리즈 본문에 그대로 복사하지 않습니다. 1.6.003부터 상단 ‘업데이트 안내’로 이번 버전의 설명을 미리 볼 수 있고 새 버전 안내·진행률·적용 버튼도 같은 창에서 제공합니다.
+
 1. 버전·CHANGELOG를 갱신하고 `npm test`, `npm run desktop:check`로 검증합니다.
 2. `npm run build:desktop -- --config.directories.output=release/1.6.002`처럼 해당 표시 버전 폴더에 빌드합니다. 기본 빌드는 GitHub에 게시하지 않습니다.
 3. 로그인된 GitHub CLI로 `npm run release:github`를 실행하면 공개 배포 저장소에 초안과 Setup·blockmap·Portable ZIP·latest.yml을 올립니다. 설치 파일 체크섬과 버전을 확인하며 이미 게시된 버전을 덮어쓰지 않습니다.

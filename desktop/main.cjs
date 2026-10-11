@@ -112,7 +112,10 @@ function createEditor() {
 function requireEditor(event) {
     if (!editor || editor.isDestroyed() || event.sender !== editor.webContents) throw new Error('Invalid sender');
 }
-ipcMain.handle('teleprompter:update-state', event => { requireEditor(event); return updates?.snapshot() || { phase: 'disabled' }; });
+ipcMain.handle('teleprompter:update-state', event => {
+    requireEditor(event);
+    return { ...(updates?.snapshot() || { phase: 'disabled' }), currentNotes: require('../public/update-notes.json') };
+});
 ipcMain.handle('teleprompter:update-check', event => { requireEditor(event); return updates?.check() || { phase: 'disabled' }; });
 ipcMain.handle('teleprompter:update-install', event => { requireEditor(event); return updates?.install() || false; });
 ipcMain.handle('teleprompter:project-save', async (event, request) => {
