@@ -43,8 +43,6 @@ const directorRoomStyles = `
 .room-actions #room-reset { grid-column:1 / -1; }
 .room-note { line-height:17px; }
 #room-demo-note { min-height:34px; }
-.room-history { margin-top:12px; border-top:1px solid #35404b; padding-top:8px; font-size:11px; color:#9eacba; }
-.room-history-row { display:flex; justify-content:space-between; gap:8px; padding:4px 0; font-variant-numeric:tabular-nums; }
 .playback-controller { width:600px; }
 .room-summary { display:flex; align-items:baseline; flex-wrap:wrap; gap:8px; margin:0; min-height:48px; }
 .room-summary b { font-size:40px; line-height:48px; font-weight:700; }
@@ -84,6 +82,25 @@ const directorRoomStyles = `
 .playback-main { padding:0; gap:8px; }
 .room-current { display:flex; align-items:center; justify-content:center; gap:8px; min-width:0; height:38px; border-left:1px solid #38414b; color:#7edce8; font:600 16px/1 Consolas,monospace; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .room-current small { color:#dcb477; font-size:12px; }
+.room-take-list { margin-top:14px; border:1px solid #35404b; border-radius:8px; overflow:hidden; }
+.room-list-heading { display:flex; align-items:center; justify-content:space-between; padding:9px 12px; color:#c4cfd9; font-size:12px; }
+.room-list-heading small { color:#8b99a8; font-size:11px; }
+.room-take-columns, .room-take-row { display:grid; grid-template-columns:56px minmax(0,1fr) 70px; align-items:center; gap:12px; padding:8px 12px; }
+.room-take-columns { border-top:1px solid #35404b; color:#7f8e9c; font-size:10px; }
+.room-take-rows { list-style:none; padding:0; margin:0; max-height:180px; overflow:auto; }
+.room-take-row { border-top:1px solid #ffffff08; font-size:12px; }
+.room-take-row strong { color:#ff7d8d; font:600 13px/18px Consolas,monospace; }
+.room-take-time { color:#c4cfd9; font:12px/18px Consolas,monospace; }
+.room-take-row small { color:#93a2af; font-size:11px; text-align:right; }
+.room-take-row.is-excluded strong { color:#7e8993; }
+.room-list-empty { padding:12px; color:#8b99a8; font-size:11px; }
+.room-list-tabs { display:flex; gap:4px; padding:6px; border-bottom:1px solid #35404b; }
+.room-list-tabs button { height:30px; border:0; background:transparent; color:#93a2af; font-size:12px; }
+.room-list-tabs button[aria-selected="true"] { background:#26323d; color:#edf1f5; }
+.room-list-panel[hidden] { display:none; }
+.room-log-row { display:grid; grid-template-columns:140px minmax(0,1fr) 70px; gap:12px; align-items:center; padding:9px 12px; border-top:1px solid #ffffff08; font-size:11px; color:#93a2af; }
+.room-log-row strong { color:#bcc8d3; font-weight:500; }
+.room-log-row small { text-align:right; }
 .room-state { margin:12px 0 8px; }
 `;
 
@@ -98,7 +115,7 @@ const directorRoomMarkup = `
         <span id="playbackStatus" role="status" aria-live="polite"><strong id="playbackSpeed">2.0</strong></span>
         <button type="button" data-command="speedUp" aria-label="속도 높이기" title="→ 속도 높이기"><span class="control-icon icon-plus" aria-hidden="true"></span></button>
     </div>
-        <div class="room-current" aria-label="현재 스탬프" title="현재 낭독 구간과 최근 수정"><span id="room-current-t">T—</span><small id="room-current-e"></small></div>
+        <div class="room-current" aria-label="현재 스탬프" title="현재 낭독 구간과 최근 수정"><span id="room-current-t">T0</span><small id="room-current-e"></small></div>
         <button id="room-collapse" type="button" aria-expanded="false" aria-controls="room-details" aria-label="컨트롤룸 펼치기"><span class="control-icon icon-plus" aria-hidden="true"></span></button>
     </div>
     <div class="room-details" id="room-details">
@@ -113,8 +130,22 @@ const directorRoomMarkup = `
             <button id="room-reset" type="button" title="이전 기록 보관 · 시간과 테이크 초기화 · 대본과 위치 유지">세션 초기화</button>
         </div>
         <div id="room-demo-note" class="room-note" role="status">Space로 재생과 기록을 시작하세요.</div>
-        <div class="room-history" id="room-history">종료된 테이크 없음</div>
         <div class="room-hint">Space 재생 · ←→ 속도 · ↑↓ 줄 이동 · ESC 닫기</div>
+        <section class="room-take-list" aria-label="기록 상세 목록">
+            <div class="room-list-tabs" role="tablist" aria-label="목록 선택">
+                <button id="room-takes-tab" type="button" role="tab" aria-selected="true" aria-controls="room-takes-panel">T 구간 목록</button>
+                <button id="room-log-tab" type="button" role="tab" aria-selected="false" aria-controls="room-log-panel">기록 로그</button>
+            </div>
+            <div id="room-takes-panel" class="room-list-panel" role="tabpanel" aria-labelledby="room-takes-tab">
+                <div class="room-list-heading"><span>현재 기록 구간</span><small id="room-take-count">0개</small></div>
+                <div class="room-take-columns" aria-hidden="true"><span>구간</span><span>시작 → 끝 · 기록 경과</span><span>상태</span></div>
+                <ol id="room-take-rows" class="room-take-rows"><li class="room-list-empty">재생을 시작하면 T1부터 기록됩니다.</li></ol>
+            </div>
+            <div id="room-log-panel" class="room-list-panel" role="tabpanel" aria-labelledby="room-log-tab" hidden>
+                <div class="room-list-heading"><span>최근 보관 기록</span><small>최근 3개 · 전체 기록은 JSON 내보내기</small></div>
+                <ul id="room-log-rows" class="room-take-rows"><li class="room-list-empty">보관 기록 없음</li></ul>
+            </div>
+        </section>
     </div>
 </section>
 <aside id="script-timeline" class="script-timeline" role="progressbar" aria-label="대본 현재 위치" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -212,16 +243,45 @@ function setupDirectorRoom() {
     addEventListener('blur', finishMove);
     fitRoom();
 
+    function switchListTab(log) {
+        document.getElementById('room-takes-tab').setAttribute('aria-selected',String(!log));
+        document.getElementById('room-log-tab').setAttribute('aria-selected',String(log));
+        document.getElementById('room-takes-panel').hidden=log;
+        document.getElementById('room-log-panel').hidden=!log;
+        fitRoom();
+    }
+    document.getElementById('room-takes-tab').addEventListener('click',()=>switchListTab(false));
+    document.getElementById('room-log-tab').addEventListener('click',()=>switchListTab(true));
     const send = cmd => { if (window.opener) window.opener.postMessage({cmd}, '*'); };
     const format = ms => {
         const seconds = Math.floor(Math.max(0, ms) / 1000);
         return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
     };
+    const stampTime = point => point ? format(point.atMs)+'.'+String(Math.round(point.atMs)%1000).padStart(3,'0') : '—';
+    let markerListKey = '';
+    let logListKey = '';
     function renderTake(state) {
         const currentT = (state.markers || []).filter(m=>m.kind==='take'&&m.accepted!==false).at(-1);
         const currentE = (state.markers || []).filter(m=>m.kind==='edit').at(-1);
-        document.getElementById('room-current-t').textContent = currentT?.id || (state.recording?'T1':'T—');
+        document.getElementById('room-current-t').textContent = currentT?.id || (state.recording?'T1':'T0');
         document.getElementById('room-current-e').textContent = currentE?.id || '';
+        const nextListKey = JSON.stringify([state.sessionId,state.number,state.recording,playing,state.markers]);
+        if (nextListKey!==markerListKey) {
+            markerListKey=nextListKey;
+            const list=document.getElementById('room-take-rows');const scroll=list.scrollTop;
+            list.replaceChildren();
+            const passes=(state.markers||[]).filter(m=>m.kind==='take').slice().reverse();
+            document.getElementById('room-take-count').textContent=passes.length+'개';
+            if (!passes.length) {const empty=document.createElement('li');empty.className='room-list-empty';empty.textContent='재생을 시작하면 T1부터 기록됩니다.';list.append(empty);}
+            passes.forEach(pass=>{
+                const row=document.createElement('li');row.className='room-take-row'+(pass.accepted===false?' is-excluded':'');row.dataset.takeId=pass.id;
+                const label=document.createElement('strong');label.textContent=pass.id;
+                const times=document.createElement('span');times.className='room-take-time';times.textContent=stampTime(pass.start)+' → '+stampTime(pass.stop);
+                const status=document.createElement('small');status.textContent=pass.accepted===false?'교체됨':pass.stop?'종료':!pass.start?'위치 미확인':state.recording&&playing?'낭독 중':'끝 미확인';
+                row.append(label,times,status);list.append(row);
+            });
+            list.scrollTop=scroll;
+        }
         document.getElementById('room-take-status').textContent = '세션 ' + String(state.sessionId).padStart(2,'0') + ' · TAKE ' + String(state.number).padStart(2, '0') + (state.recording ? ' · 기록 중' : state.number ? ' · 종료' : ' · 대기');
         const recording = format(state.durationMs);
         const reading = format(state.readingMs);
@@ -238,16 +298,19 @@ function setupDirectorRoom() {
         document.getElementById('room-end').disabled = !state.recording;
         document.getElementById('room-export').disabled = !state.hasRecords;
         document.getElementById('room-demo-note').textContent = state.storageError || state.notice || (state.recording ? '프롬프트를 멈춰도 기록 경과는 계속 누적됩니다.' : '로컬 자동 저장 · JSON으로 백업할 수 있습니다.');
-        const history = document.getElementById('room-history');
-        history.replaceChildren();
-        if (!state.history.length) history.textContent = '종료된 테이크 없음';
-        state.history.forEach(take => {
-            const row = document.createElement('div'); row.className = 'room-history-row';
-            const label = document.createElement('span');
-            label.textContent = '세션 ' + String(take.sessionId).padStart(2,'0') + ' · TAKE ' + String(take.number).padStart(2, '0') + (take.status === 'interrupted' ? ' · 중단' : '');
-            const time = document.createElement('span'); time.textContent = '기록 ' + format(take.durationMs) + ' · 낭독 ' + format(take.okMs);
-            row.append(label, time); history.append(row);
-        });
+        const nextLogKey=JSON.stringify(state.history);
+        if(nextLogKey!==logListKey) {
+            logListKey=nextLogKey;
+            const logs=document.getElementById('room-log-rows');logs.replaceChildren();
+            if(!state.history.length) {const empty=document.createElement('li');empty.className='room-list-empty';empty.textContent='보관 기록 없음';logs.append(empty);}
+            state.history.forEach(take=>{
+                const row=document.createElement('li');row.className='room-log-row';
+                const label=document.createElement('strong');label.textContent='세션 '+take.sessionId+' · TAKE '+String(take.number).padStart(2,'0');
+                const times=document.createElement('span');times.className='room-take-time';times.textContent='기록 '+format(take.durationMs)+' · 낭독 '+format(take.okMs);
+                const status=document.createElement('small');status.textContent=take.status==='interrupted'?'중단':'종료';
+                row.append(label,times,status);logs.append(row);
+            });
+        }
         fitRoom();
     }
     document.getElementById('room-start').addEventListener('click', () => send('takeStart'));

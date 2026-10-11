@@ -169,6 +169,7 @@ function createTakeRecorder(options = {}) {
         position = null; pending = null; undo = null;
         lastPosition = null;
         notice = '세션 초기화 완료 · 이전 기록 보관 · Space로 새 기록을 시작하세요.';
+        passId = null; editId = null;
         persist(); return snapshot();
     }
     function mark(type, value) {

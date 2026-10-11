@@ -1,6 +1,6 @@
 # INVIDE Teleprompter
 
-1.5.015는 같은 T 번호에 시작·끝 스탬프가 반복 표시되는 문제를 수정한 버전입니다. 정지 후 재개할 때마다 새 T를 생성하고 각 T는 시작·끝 한 쌍을 갖습니다. 스탬프는 왼쪽 한 자리에서 겹친 최근 T만 표시하고 Hover로 겹친 기록을 확인할 수 있습니다. 빌드는 `release/1.5.015/`에 생성합니다.
+1.5.016은 세션 초기화 후 T0 표시와 감독 컨트롤룸의 하단 T 구간 목록을 정돈한 버전입니다. T 번호·시작/끝 시간·종료/교체 상태를 확인하며 최근 보관 기록은 별도 기록 로그 탭으로 분리합니다. 세션 초기화 후 T0 / TAKE 00, 다음 재생은 T1 / TAKE 01부터 시작합니다. 빌드는 `release/1.5.016/`에 생성합니다.
 
 
 
@@ -84,8 +84,8 @@ MONITOR 1은 START 시 편집기가 있는 화면에 배치됩니다. MONITOR 2�
 
 빌드 결과는 `release/`에 생성됩니다.
 
-- `INVIDE-Teleprompter-1.5.015-x64-Setup.exe`: Windows 설치 프로그램
-- `INVIDE-Teleprompter-1.5.015-x64-Portable.zip`: 압축을 풀고 `INVIDE Teleprompter.exe`를 실행하는 설치 없는 프로그램
+- `INVIDE-Teleprompter-1.5.016-x64-Setup.exe`: Windows 설치 프로그램
+- `INVIDE-Teleprompter-1.5.016-x64-Portable.zip`: 압축을 풀고 `INVIDE Teleprompter.exe`를 실행하는 설치 없는 프로그램
 
 앱에는 HTML이 포함되어 인터넷 없이 실행할 수 있습니다. 웹 업데이트는 `npm run deploy`, 앱 업데이트는 다시 빌드한 실행 파일 배포로 반영합니다. 웹 주소를 Chrome에서 열면 Chrome의 권한 조건이 그대로 적용됩니다. 실행 파일은 현재 코드 서명 인증서 없이 빌드합니다.
 

@@ -189,6 +189,13 @@ async function run({ app, editor, prompts, screen, output }) {
         assert.equal(await first.webContents.executeJavaScript(`getComputedStyle(document.querySelector('.script-stamp[data-stamp-id=${previousStamp}][data-edge=end]')).color==='rgb(126, 137, 147)'`),true);
         assert.equal(await first.webContents.executeJavaScript("(() => {const saved=directorMarkers,point=captureTakePosition();renderDirectorMarkers([{id:'T91',kind:'take',start:{...point,atMs:1},stop:{...point,atMs:2}},{id:'T92',kind:'take',start:{...point,atMs:3},stop:{...point,atMs:4}}]);positionDirectorMarkers();const visible=[...document.querySelectorAll('.script-stamp')].filter(b=>!b.hidden);const latest=visible[0];const ok=visible.length===1&&latest.dataset.stampId==='T92'&&latest.title.includes('T91 시작')&&latest.title.includes('T92 끝')&&getComputedStyle(latest).pointerEvents==='auto'&&[...document.querySelectorAll('.script-stamp')].every(b=>parseFloat(b.style.left)===Math.max(8,stage.getBoundingClientRect().left+8));latest.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,isPrimary:true,button:0}));const grabbed=!!drag;renderDirectorMarkers(saved);positionDirectorMarkers();return ok&&!grabbed;})()"),true);
         report.persistentStartEndAndSingleColumnHover=true;
+        assert.equal(await first.webContents.executeJavaScript(`!!document.querySelector('#room-take-rows > li[data-take-id=${replacementStamp}] .room-take-time') && document.querySelector('#room-history')===null`),true);
+        assert.equal(await first.webContents.executeJavaScript("document.querySelector('.room-take-list')===document.getElementById('room-details').lastElementChild"),true);
+        const rowBeforeTab=await first.webContents.executeJavaScript("JSON.stringify(document.querySelector('.playback-main').getBoundingClientRect().toJSON())");
+        await first.webContents.executeJavaScript("document.getElementById('room-log-tab').click()");
+        assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-takes-panel').hidden&&!document.getElementById('room-log-panel').hidden&&document.activeElement.id!=='room-log-tab'"),true);
+        assert.equal(await first.webContents.executeJavaScript("JSON.stringify(document.querySelector('.playback-main').getBoundingClientRect().toJSON())"),rowBeforeTab);
+        await first.webContents.executeJavaScript("document.getElementById('room-takes-tab').click()");
         assert.equal(await first.webContents.executeJavaScript("(() => {const stamps=[...document.querySelectorAll('.script-stamp')];const keys=stamps.map(b=>b.dataset.stampId+':'+b.dataset.edge);return new Set(keys).size===keys.length;})()"),true);
         assert.equal(await first.webContents.executeJavaScript(`(() => {const a=getComputedStyle(document.querySelector('.script-stamp[data-stamp-id=${replacementStamp}][data-edge=start]'));const b=getComputedStyle(document.querySelector('.script-stamp[data-stamp-id=${replacementStamp}][data-edge=end]'));return a.borderLeftWidth==='2px'&&b.borderLeftWidth===a.borderLeftWidth&&a.borderRightWidth==='0px'&&b.borderRightWidth===a.borderRightWidth&&a.borderRadius===b.borderRadius&&a.height===b.height;})()`),true);
         assert.ok(await editor.webContents.executeJavaScript('takeRecorder.snapshot().okMs < '+beforeAutomaticCut));
@@ -230,12 +237,14 @@ async function run({ app, editor, prompts, screen, output }) {
         assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().readingMs'),0);
         assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().okMs'),0);
         assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().number'),0);
+        await waitFor(async()=>await first.webContents.executeJavaScript("document.getElementById('room-current-t').textContent==='T0'&&document.getElementById('room-take-status').textContent.includes('TAKE 00')&&document.querySelectorAll('#room-take-rows .room-take-row').length===0"));
         assert.equal(await editor.webContents.executeJavaScript('takeRecorder.exportData().takes.length'),resetRecords);
         assert.equal(await editor.webContents.executeJavaScript('takeRecorder.exportData().takes.at(-1).reason'),'세션 초기화');
         assert.equal(await first.webContents.executeJavaScript('JSON.stringify({pos,html:el.innerHTML})'),resetContent);
         await first.webContents.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' '}))");
         await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().recording'));
         assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().number'),1);
+        await waitFor(async()=>await first.webContents.executeJavaScript("document.getElementById('room-current-t').textContent==='T1'&&document.querySelectorAll('#room-take-rows .room-take-row').length===1"));
         await first.webContents.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' '}));document.getElementById('room-end').click()");
         await waitFor(async () => await first.webContents.executeJavaScript('!playing'));
         await waitFor(async () => await editor.webContents.executeJavaScript('!takeRecorder.snapshot().recording'));
