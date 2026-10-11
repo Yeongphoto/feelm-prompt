@@ -177,6 +177,65 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         assert.equal(await web.webContents.executeJavaScript('projectFiles.saveProject()'),true);
         assert.equal(await web.webContents.executeJavaScript('webPickerCount'),1);
         report.newProjectResetsDocumentRecordsAndDestination=true;
+        // Exercise clipboard bytes, image references and offline round trips in the real renderer.
+        const png=await web.webContents.executeJavaScript(`(() => {
+            const canvas=document.createElement('canvas');canvas.width=120;canvas.height=60;
+            const ctx=canvas.getContext('2d');ctx.fillStyle='#00cde0';ctx.fillRect(0,0,120,60);return canvas.toDataURL('image/png');
+        })()`);
+        await web.webContents.executeJavaScript(`(async () => {
+            const input=document.getElementById('scriptInput');input.innerHTML='<div>이미지 대본</div>';input.focus();
+            const range=document.createRange();range.selectNodeContents(input);range.collapse(false);
+            const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
+            const clipboard=new DataTransfer();clipboard.items.add(new File([await (await fetch(${JSON.stringify(png)})).blob()],'붙여넣기.png',{type:'image/png'}));
+            input.dispatchEvent(new ClipboardEvent('paste',{clipboardData:clipboard,bubbles:true,cancelable:true}));
+        })()`);
+        // Save immediately, while the clipboard image conversion can still be pending.
+        assert.equal(await web.webContents.executeJavaScript('projectFiles.saveProject()'),true);
+        const imageProject=await web.webContents.executeJavaScript('fileText');
+        assert.ok(JSON.parse(imageProject).script.html.includes(png));
+        const imagePath=path.join(path.dirname(output),'이미지 프로젝트 검증.prt');
+        fs.writeFileSync(imagePath,imageProject);nextOpen=imagePath;
+        assert.equal(await editor.webContents.executeJavaScript('projectFiles.loadProject()'),true);
+        assert.equal(await editor.webContents.executeJavaScript(`(async()=>{const img=document.querySelector('#scriptInput img');await img.decode();return img.naturalWidth===120&&img.naturalHeight===60;})()`),true);
+        // External references are fetched once and written as image bytes, not retained as URLs.
+        const server=require('node:http').createServer((req,res)=>{
+            if(req.url==='/blocked'){res.writeHead(403);res.end();return;}
+            res.writeHead(200,{'Content-Type':'image/png','Access-Control-Allow-Origin':'*'});
+            res.end(Buffer.from(png.split(',')[1],'base64'));
+        });
+        await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+        try {
+            const address='http://127.0.0.1:'+server.address().port;
+            await web.webContents.executeJavaScript(`(() => {
+                const input=document.getElementById('scriptInput');input.focus();
+                const range=document.createRange();range.selectNodeContents(input);range.collapse(false);getSelection().removeAllRanges();getSelection().addRange(range);
+                const clipboard=new DataTransfer();clipboard.setData('text/html','<p>외부 이미지<img src="${address}/image.png" width="120" onerror="window.injected=1"></p>');
+                input.dispatchEvent(new ClipboardEvent('paste',{clipboardData:clipboard,bubbles:true,cancelable:true}));
+            })()`);
+            assert.equal(await web.webContents.executeJavaScript('projectFiles.saveProject()'),true);
+            assert.equal(await web.webContents.executeJavaScript("[...document.querySelectorAll('#scriptInput img')].every(img=>img.src.startsWith('data:image/png;base64,')&&!img.hasAttribute('onerror'))"),true);
+            const htmlPath=path.join(path.dirname(output),'이미지 HTML 검증.html');
+            const htmlDownloaded=new Promise(resolve=>web.webContents.session.once('will-download',(_event,item)=>{
+                item.setSavePath(htmlPath);item.once('done',(_e,state)=>resolve(state));
+            }));
+            await web.webContents.executeJavaScript('saveScript()');assert.equal(await htmlDownloaded,'completed');
+            const html=fs.readFileSync(htmlPath,'utf8');assert.ok(html.includes(png));assert.ok(!html.includes(address));
+            await editor.webContents.executeJavaScript(`(() => {
+                const picker=document.getElementById('fileInput');const clipboard=new DataTransfer();
+                clipboard.items.add(new File([${JSON.stringify(html)}],'이미지.html',{type:'text/html'}));picker.files=clipboard.files;loadScript({target:picker});
+            })()`);
+            for(let attempt=0;attempt<30;attempt++) {
+                if(await editor.webContents.executeJavaScript("document.querySelectorAll('#scriptInput img').length===2")) break;
+                await new Promise(resolve=>setTimeout(resolve,50));
+            }
+            assert.equal(await editor.webContents.executeJavaScript("(async()=>{const imgs=[...document.querySelectorAll('#scriptInput img')];await Promise.all(imgs.map(img=>img.decode()));return imgs.length===2&&imgs.every(img=>img.naturalWidth===120);})()"),true);
+            await web.webContents.executeJavaScript(`document.getElementById('scriptInput').innerHTML='<img src="${address}/blocked">';true`);
+            const beforeBlocked=await web.webContents.executeJavaScript('fileText');
+            assert.equal(await web.webContents.executeJavaScript('projectFiles.saveProject()'),false);
+            assert.equal(await web.webContents.executeJavaScript('fileText'),beforeBlocked);
+            assert.ok((await web.webContents.executeJavaScript("document.getElementById('project-status').textContent")).includes('이미지'));
+        } finally { await new Promise(resolve=>server.close(resolve)); }
+        report.embeddedClipboardImagesPrtHtmlAndBlockedSave=true;
     } finally {
         dialog.showSaveDialog = originals.save; dialog.showOpenDialog = originals.open; dialog.showMessageBox = originals.confirm;
         if (web && !web.isDestroyed()) web.destroy();

@@ -2,8 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.6.000</title>
+<title>INVIDE TELEPROMPT 1.6.001</title>
 <style>
+    img { max-width:100%; height:auto; }
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
         --bg-color: #09090b;
@@ -240,7 +241,7 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.6.000</span>
+        <span class="ver">Editor Ver 1.6.001</span>
     </header>
 
     <div class="editor-card">
@@ -258,7 +259,7 @@
                 <input type="file" id="fileInput" accept=".html" style="display:none;" onchange="loadScript(event)">
                 <button class="tool-btn" onclick="document.getElementById('fileInput').click()" title="기존 HTML 대본 가져오기">HTML 가져오기</button>
             </div>
-            <div class="project-info"><span id="project-name">제목 없음.prt</span><span id="project-status" role="status" aria-live="polite">저장 전</span></div>
+            <div class="project-info"><span id="project-name">제목 없음.prt</span><span id="project-status" role="status" aria-live="polite">저장 전</span><span id="image-status" role="status" aria-live="polite"></span></div>
         </div>
         <div class="toolbar">
             <div class="tool-group">
@@ -524,9 +525,11 @@ document.getElementById('scriptInput').addEventListener('mouseup', () => {
     updateEditorRatio(); 
 });
 
-function saveScript() {
+async function saveScript() {
+    try { await window.scriptImages.prepare(); }
+    catch (cause) { alert(cause.message); return false; }
     const content = document.getElementById('scriptInput').innerHTML;
-    const blob = new Blob([content], { type: 'text/html;charset=utf-8' });
+    const blob = new Blob(['<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>img{max-width:100%;height:auto}</style></head><body>' + content + '</body></html>'], { type: 'text/html;charset=utf-8' });
     const today = new Date().toISOString().slice(0, 10);
     const fileName = `VI_Prompter_Script_${today}.html`;
 
@@ -545,6 +548,7 @@ function loadScript(event) {
 
     const reader = new FileReader();
     reader.onload = function(e) {
+        window.scriptImages.cancel();
         document.getElementById('scriptInput').innerHTML = window.projectFiles.sanitizeScript(e.target.result);
         normalizeScriptFonts();
         savedSelection = null; currentCaret = null;
@@ -647,8 +651,9 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.000</title>
+    <title>VI MONITOR ${mon.id} — 1.6.001</title>
     <style>
+        img { max-width:100%; height:auto; }
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
         body.dragging { cursor:grabbing; }
@@ -1216,6 +1221,7 @@ window.addEventListener("message", (e) => {
     }
 });
 </script>
+<script src="script-images.js"></script>
 <script src="project-files.js"></script>
 </body>
 </html>

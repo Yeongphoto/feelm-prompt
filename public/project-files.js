@@ -89,6 +89,17 @@
         template.innerHTML = html;
         const allowed = new Set(['DIV', 'P', 'BR', 'SPAN', 'B', 'STRONG', 'U', 'I', 'EM', 'S', 'STRIKE', 'FONT', 'UL', 'OL', 'LI', 'H1', 'H2', 'H3', 'BLOCKQUOTE']);
         for (const element of [...template.content.querySelectorAll('*')]) {
+            if (element.tagName === 'IMG') {
+                const src = element.getAttribute('src') || '';
+                if (!window.scriptImages.safeSource(src)) { element.remove(); continue; }
+                const alt = element.getAttribute('alt') || '';
+                const dimensions = ['width', 'height'].map(key => [key, element.getAttribute(key) || element.style[key]])
+                    .filter(([key, value]) => /^\d+(\.\d+)?(px|%)?$/.test(value || ''));
+                for (const attribute of [...element.attributes]) element.removeAttribute(attribute.name);
+                element.setAttribute('src', src); element.setAttribute('alt', alt);
+                dimensions.forEach(([key, value]) => element.style[key] = /^\d+(\.\d+)?$/.test(value) ? value + 'px' : value);
+                continue;
+            }
             if (['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'SVG', 'MATH', 'TEMPLATE'].includes(element.tagName)) { element.remove(); continue; }
             if (!allowed.has(element.tagName)) { element.replaceWith(...element.childNodes); continue; }
             const styles = ['color', 'background-color', 'font-weight', 'font-style', 'text-decoration', 'text-align']
@@ -101,6 +112,7 @@
     }
     function applyProject(project) {
         format.validate(project);
+        window.scriptImages.cancel();
         const html = sanitizeScript(project.script.html);
         const records = JSON.parse(JSON.stringify(project.records));
         records.takes.forEach(take => {
@@ -156,6 +168,12 @@
                 if (!downloadName) throw new Error('프로젝트 파일 이름을 입력하세요.');
                 downloadName = downloadName.replace(/\.invide$/i,'.prt');
                 if (!downloadName.toLowerCase().endsWith('.prt')) downloadName += '.prt';
+            }
+            await window.scriptImages.prepare();
+            // Keep stored script revisions embedded too, so later saves never rely on an expired blob URL.
+            for (const take of takeRecorder.exportData().takes) {
+                take.scriptHtml = await window.scriptImages.embedHtml(take.scriptHtml);
+                for (const version of take.scriptVersions) version.html = await window.scriptImages.embedHtml(version.html);
             }
             const project = buildProject();
             const contents = format.stringify(project);
