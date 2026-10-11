@@ -410,12 +410,17 @@ async function run({ app, editor, prompts, screen, dialog, output }) {
 
         await first.webContents.executeJavaScript("document.getElementById('room-start').click()");
         await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().recording'));
-        [...prompts.keys()][0].close();
+        const closeDirector=[...prompts.keys()].find(win=>win.promptId===1);
+        for(const outputWindow of prompts.keys()) {
+            assert.equal(await outputWindow.webContents.executeJavaScript("!!document.getElementById('prompt-close')"),outputWindow.promptId===1);
+        }
+        await closeDirector.webContents.executeJavaScript("document.getElementById('prompt-close').click()");
         await waitFor(() => prompts.size === 0);
         assert.equal(editor.isDestroyed(), false);
         await waitFor(async () => await editor.webContents.executeJavaScript('!takeRecorder.snapshot().recording'));
         assert.equal(await editor.webContents.executeJavaScript("takeRecorder.exportData().takes.at(-1).reason"), '출력 종료');
         report.closeTogether = true;
+        report.directorXClosesAllWhileRecording = true;
         await editor.webContents.executeJavaScript('startPrompter()');
         await waitFor(() => prompts.size === count);
         const win = [...prompts.keys()][0];

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5.019</title>
+<title>INVIDE TELEPROMPT 1.6.000</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -240,7 +240,7 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5.019</span>
+        <span class="ver">Editor Ver 1.6.000</span>
     </header>
 
     <div class="editor-card">
@@ -647,7 +647,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.5.019</title>
+    <title>VI MONITOR ${mon.id} — 1.6.000</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
@@ -675,11 +675,16 @@ async function startPrompter() {
         }
         #guide { position:absolute; top:540px; left:0; width:100%; height:2px; background:rgba(0,229,255,0.4); z-index:100; pointer-events:none; }
         #fullscreen-button { position:fixed; top:68px; right:12px; z-index:101; padding:8px 12px; background:#222; color:white; border:1px solid #666; cursor:pointer; }
+        #prompt-close { position:fixed; top:4px; right:26px; z-index:104; width:28px; height:28px; display:flex; align-items:center; justify-content:center; padding:0; border:0; background:transparent; color:#9aa4ae; cursor:pointer; }
+        #prompt-close:hover { color:#fff; }
+        #prompt-close:focus-visible { outline:2px solid #00e5ff; outline-offset:2px; }
+        #prompt-close svg { display:block; width:14px; height:14px; }
         ${directorRoomStyles}
     </style>
 </head>
 <body oncontextmenu="return false">
     ${mon.id === 1 ? directorRoomMarkup : ''}
+    ${mon.id === 1 ? '<button id="prompt-close" type="button" aria-label="모든 출력창 닫기" title="모든 출력창 닫기 (ESC)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>' : ''}
     <div id="stage">
     <div class="flip-container">
         <div id="guide"></div>
@@ -708,6 +713,9 @@ async function startPrompter() {
             if (window.opener) window.opener.postMessage({ cmd: 'closeAll' }, "*");
             window.close();
         }
+        const closeButton = document.getElementById('prompt-close');
+        closeButton?.addEventListener('pointerdown', event => event.preventDefault());
+        closeButton?.addEventListener('click', requestCloseAll);
         addEventListener("beforeunload", () => {
             if (window.opener) window.opener.postMessage({ cmd: 'closeAll' }, "*");
         });
