@@ -1,0 +1,38 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build Windows assets
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version.split('.').map((p,i)=>i===2?p.padStart(3,'0'):p).join('.')"
+          npm run build:desktop -- --config.directories.output="release/$version"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: |
+            release/*/*-Setup.exe
+            release/*/*-Setup.exe.blockmap
+            release/*/*-Portable.zip
+            release/*/latest.yml
+      - name: Prepare draft in public release repository
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        shell: pwsh
+        run: |
+          if ($env:GH_TOKEN) { npm run release:github }
+          else { Write-Output "Assets are ready. Configure RELEASE_TOKEN to create a draft in the public release repository." }

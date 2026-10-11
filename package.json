@@ -1,7 +1,7 @@
 {
   "name": "invide-teleprompter-hosting",
   "private": true,
-  "version": "1.6.1",
+  "version": "1.6.2",
   "description": "INVIDE Teleprompter Firebase Hosting site",
   "main": "desktop/main.cjs",
   "author": "INVIDE",
@@ -15,13 +15,14 @@
     "desktop": "electron .",
     "predesktop:check": "install-electron",
     "desktop:check": "node desktop/check.cjs",
-    "build:desktop": "electron-builder --win --x64",
+    "build:desktop": "electron-builder --win --x64 --publish never",
     "deploy": "firebase deploy --only hosting",
     "preview": "firebase hosting:channel:deploy preview",
     "version:sync": "node scripts/sync-version.cjs",
     "prebuild:desktop": "npm run version:sync",
     "predeploy": "npm run version:sync",
-    "test": "node --test test/*.test.cjs"
+    "test": "node --test test/*.test.cjs",
+    "release:github": "node scripts/github-release.cjs"
   },
   "build": {
     "appId": "com.invide.teleprompter",
@@ -40,17 +41,33 @@
         "zip"
       ],
       "signAndEditExecutable": false,
-      "artifactName": "INVIDE-Teleprompter-1.6.001-${arch}-Portable.${ext}"
+      "artifactName": "INVIDE-Teleprompter-1.6.002-${arch}-Portable.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "INVIDE-Teleprompter-1.6.001-${arch}-Setup.exe"
-    }
+      "artifactName": "INVIDE-Teleprompter-1.6.002-${arch}-Setup.exe",
+      "include": "desktop/installer.nsh"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Yeongphoto",
+        "repo": "invide-teleprompter-releases",
+        "releaseType": "release"
+      }
+    ]
   },
   "devDependencies": {
     "electron": "^44.5.1",
     "electron-builder": "^26.15.3",
     "firebase-tools": "^14.0.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.9"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Yeongphoto/invide-teleprompter.git"
   }
 }

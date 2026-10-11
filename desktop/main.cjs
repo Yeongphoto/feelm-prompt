@@ -4,6 +4,8 @@ const { orderDisplays, promptWindowOptions } = require('./display-layout.cjs');
 const { createProjectStore } = require('./project-store.cjs');
 
 let editor;
+let updates;
+let updateTimer;
 let session = 0;
 const prompts = new Map();
 const smokeOutput = process.argv.find(arg => arg.startsWith('--smoke-test='))?.slice('--smoke-test='.length);
@@ -84,6 +86,24 @@ function createEditor() {
         editor = null;
     });
     const loaded = editor.loadFile(path.join(__dirname, '..', 'public', 'index.html'));
+    if (!smokeOutput) loaded.then(() => {
+        if (updates) return;
+        const installed = app.isPackaged && process.platform === 'win32'
+            && require('node:fs').existsSync(path.join(process.resourcesPath, 'invide-installed'));
+        updates = require('./updates.cjs').createUpdates({
+            enabled: installed,
+            updater: installed ? require('electron-updater').autoUpdater : null,
+            notify: state => { if (editor && !editor.isDestroyed()) editor.webContents.send('teleprompter:update-state', state); },
+            canInstall: async () => {
+                if (!editor || editor.isDestroyed() || prompts.size) return false;
+                return await editor.webContents.executeJavaScript('!window.projectFiles.isDirty()');
+            }
+        });
+        if (installed) {
+            setTimeout(() => updates.check(), 10000).unref();
+            updateTimer = setInterval(() => updates.check(), 4 * 60 * 60 * 1000); updateTimer.unref();
+        }
+    });
     if (smokeOutput) loaded.then(() => require('./smoke-test.cjs').run({
         app, editor, prompts, screen, dialog, output: smokeOutput
     }));
@@ -92,6 +112,9 @@ function createEditor() {
 function requireEditor(event) {
     if (!editor || editor.isDestroyed() || event.sender !== editor.webContents) throw new Error('Invalid sender');
 }
+ipcMain.handle('teleprompter:update-state', event => { requireEditor(event); return updates?.snapshot() || { phase: 'disabled' }; });
+ipcMain.handle('teleprompter:update-check', event => { requireEditor(event); return updates?.check() || { phase: 'disabled' }; });
+ipcMain.handle('teleprompter:update-install', event => { requireEditor(event); return updates?.install() || false; });
 ipcMain.handle('teleprompter:project-save', async (event, request) => {
     requireEditor(event);
     try { return await projectStore.save(request); }

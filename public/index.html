@@ -2,9 +2,13 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.6.001</title>
+<title>INVIDE TELEPROMPT 1.6.002</title>
 <style>
     img { max-width:100%; height:auto; }
+    #app-updates { font-size:12px; display:flex; align-items:center; gap:8px; margin-left:auto; margin-right:16px; }
+    #app-updates[hidden] { display:none; }
+    #app-updates button { font:inherit; color:var(--text-main); background:transparent; border:1px solid var(--border-color); border-radius:5px; padding:5px 8px; cursor:pointer; }
+    #app-updates button:disabled { opacity:.45; cursor:default; }
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
         --bg-color: #09090b;
@@ -241,7 +245,8 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.6.001</span>
+        <div id="app-updates" hidden><span role="status" aria-live="polite"></span><button type="button" data-check>업데이트 확인</button><button type="button" data-install hidden>재시작하여 업데이트</button></div>
+        <span class="ver">Editor Ver 1.6.002</span>
     </header>
 
     <div class="editor-card">
@@ -651,7 +656,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.001</title>
+    <title>VI MONITOR ${mon.id} — 1.6.002</title>
     <style>
         img { max-width:100%; height:auto; }
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
@@ -1223,5 +1228,6 @@ window.addEventListener("message", (e) => {
 </script>
 <script src="script-images.js"></script>
 <script src="project-files.js"></script>
+<script src="app-updates.js"></script>
 </body>
 </html>

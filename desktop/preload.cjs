@@ -8,5 +8,13 @@ contextBridge.exposeInMainWorld('teleprompterDesktop', {
     openProject: () => ipcRenderer.invoke('teleprompter:project-open'),
     acceptProjectOpen: token => ipcRenderer.invoke('teleprompter:project-accept-open', token),
     confirmProjectReplace: action => ipcRenderer.invoke('teleprompter:project-confirm-replace', action),
-    newProject: () => ipcRenderer.invoke('teleprompter:project-new')
+    newProject: () => ipcRenderer.invoke('teleprompter:project-new'),
+    updateState: () => ipcRenderer.invoke('teleprompter:update-state'),
+    checkUpdate: () => ipcRenderer.invoke('teleprompter:update-check'),
+    installUpdate: () => ipcRenderer.invoke('teleprompter:update-install'),
+    onUpdate: callback => {
+        const listener = (_event, state) => callback(state);
+        ipcRenderer.on('teleprompter:update-state', listener);
+        return () => ipcRenderer.removeListener('teleprompter:update-state', listener);
+    }
 });

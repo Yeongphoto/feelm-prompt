@@ -1,14 +1,14 @@
 # INVIDE Teleprompter
 
-1.6.001은 프로젝트 파일 기능과 테이크 기록 검증을 정리한 버전입니다. 웹·앱 공통 .prt 프로젝트 저장/다른 이름 저장/불러오기/새 프로젝트와 감독 컨트롤룸·T/E 스탬프·재독 감산을 포함합니다. MONITOR 1 우상단 X 또는 ESC로 모든 출력창을 닫습니다. 빌드는 release/1.6.001/에 생성합니다.
+1.6.002는 GitHub Releases 자동 업데이트 준비를 추가한 버전입니다. 웹·앱 공통 .prt 프로젝트 저장/다른 이름 저장/불러오기/새 프로젝트와 감독 컨트롤룸·T/E 스탬프·재독 감산을 포함합니다. MONITOR 1 우상단 X 또는 ESC로 모든 출력창을 닫습니다. 빌드는 release/1.6.002/에 생성합니다.
 
 
 
-현재 버전은 **1.6.001**(내부 패키지 1.6.1)입니다. 속도는 -1~5, 0.5 단위이며 기존 속도 1의 이동량은 새 속도 2에 해당합니다. 0은 일시정지이고 Space/재생 버튼으로 0.5 재생을 시작합니다. 음수는 역재생입니다. 변경 내역은 [CHANGELOG.md](CHANGELOG.md), 버전 관리 규칙은 [AGENTS.md](AGENTS.md)를 참고하세요. `npm run version:sync`는 패키지 버전에서 화면 표시와 배포 파일명을 맞추며 앱 빌드와 운영 배포 전에 자동 실행됩니다.
+현재 버전은 **1.6.002**(내부 패키지 1.6.2)입니다. 속도는 -1~5, 0.5 단위이며 기존 속도 1의 이동량은 새 속도 2에 해당합니다. 0은 일시정지이고 Space/재생 버튼으로 0.5 재생을 시작합니다. 음수는 역재생입니다. 변경 내역은 [CHANGELOG.md](CHANGELOG.md), 버전 관리 규칙은 [AGENTS.md](AGENTS.md)를 참고하세요. `npm run version:sync`는 패키지 버전에서 화면 표시와 배포 파일명을 맞추며 앱 빌드와 운영 배포 전에 자동 실행됩니다.
 
 출력창에서 마우스 왼쪽 버튼을 누르고 위아래로 드래그하면 대본을 밀어 이동할 수 있습니다. 텍스트 선택은 비활성화되고 모든 출력창에 같은 대본 위치가 적용됩니다. 화면 축소와 상하 반전도 반영하며, 재생 중에는 드래그하는 동안 잠시 멈췄다가 놓으면 이어서 재생합니다. 컨트롤러 버튼에서는 드래그를 시작하지 않습니다.
 
-## 프로젝트 파일 저장과 불러오기 (1.6.001)
+## 프로젝트 파일 저장과 불러오기 (1.6.002)
 
 - 편집기 상단의 **저장**(Ctrl+S), **다른 이름으로 저장**(Ctrl+Shift+S), **불러오기**(Ctrl+O)를 사용합니다. 대본 편집 중에도 단축키가 작동합니다.
 - **+ 새 프로젝트**는 빈 대본과 시간·테이크가 0인 새 기록으로 시작합니다. 출력 설정은 유지하며 미저장 변경은 확인합니다. 저장 위치도 초기화되므로 첫 저장에서 새 파일 위치를 선택합니다.
@@ -23,6 +23,10 @@
 
 파일 규격과 복원 정책은 [프로젝트 파일 규격](Docs/프로젝트_파일_규격.md), 이번 버전의 범위와 검증은 [1.6 기능과 검증](Docs/1.6_기능_및_검증.md)을 참고하세요.
 
+## 앱 자동 업데이트
+
+1.6.002부터 **Setup으로 설치한 앱**은 공개 [배포 저장소](https://github.com/Yeongphoto/invide-teleprompter-releases/releases)의 새 버전을 자동 확인·다운로드합니다. 다운로드 후 상단 ‘재시작하여 업데이트’를 누르면 적용합니다. 출력창을 닫고 프로젝트를 저장해야 합니다. 포터블 ZIP은 수동 교체합니다. 소스 저장소는 비공개를 유지합니다. [릴리즈·관리 절차](Docs/GitHub_자동업데이트.md)를 참고하세요.
+
 ## 제작 기획
 
 [감독 컨트롤룸 제작 기획서](Docs/컨트롤룸_제작기획서.md): 플로팅 감독 패널, 테이크·시간 기록, 재독 구간 교체와 편집용 기록을 단계별로 개발하는 계획입니다.
@@ -33,7 +37,7 @@ MONITOR 1~3을 선택하여 최대 세 화면에 출력합니다. MONITOR 1은 �
 
 편집기에서 커서를 놓으면 해당 텍스트가 두 출력창의 중앙 가이드선에 정렬됩니다. 글자 크기, 줄바꿈, 반전 설정에 관계없이 텍스트 위치를 기준으로 맞추며, 재생 중에 커서를 이동하면 해당 위치부터 재생을 이어갑니다.
 
-This repository contains the editable **1.6.001** teleprompter web source, its Windows Electron app, and the configuration for the existing Firebase Hosting project.
+This repository contains the editable **1.6.002** teleprompter web source, its Windows Electron app, and the configuration for the existing Firebase Hosting project.
 
 ## Files
 
@@ -99,8 +103,8 @@ MONITOR 1은 START 시 편집기가 있는 화면에 배치됩니다. MONITOR 2�
 
 빌드 결과는 `release/`에 생성됩니다.
 
-- `INVIDE-Teleprompter-1.6.001-x64-Setup.exe`: Windows 설치 프로그램
-- `INVIDE-Teleprompter-1.6.001-x64-Portable.zip`: 압축을 풀고 `INVIDE Teleprompter.exe`를 실행하는 설치 없는 프로그램
+- `INVIDE-Teleprompter-1.6.002-x64-Setup.exe`: Windows 설치 프로그램
+- `INVIDE-Teleprompter-1.6.002-x64-Portable.zip`: 압축을 풀고 `INVIDE Teleprompter.exe`를 실행하는 설치 없는 프로그램
 
 앱에는 HTML이 포함되어 인터넷 없이 실행할 수 있습니다. 웹 업데이트는 `npm run deploy`, 앱 업데이트는 다시 빌드한 실행 파일 배포로 반영합니다. 웹 주소를 Chrome에서 열면 Chrome의 권한 조건이 그대로 적용됩니다. 실행 파일은 현재 코드 서명 인증서 없이 빌드합니다.
 
