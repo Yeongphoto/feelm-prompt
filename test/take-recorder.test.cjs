@@ -241,7 +241,7 @@ test('a backward restart with no matching old sample still gets a start stamp wi
     assert.equal(r.snapshot().markers.find(m=>m.id==='T2').stop.estimated,true);
 });
 
-test('start and every stop remain as separate cutpoints through edits and export', () => {
+test('each replay gets a unique T with exactly one start and end through export', () => {
     let now=0;const text='a'.repeat(100);const r=createTakeRecorder({now:()=>now});
     const at=offset=>r.observe({offset,lineOffset:7,hash:textFingerprint(text)});
     r.start({text});at(0);r.setPlayback({playing:true,speed:1});
@@ -250,12 +250,16 @@ test('start and every stop remain as separate cutpoints through edits and export
     at(20);r.setPlayback({playing:true,speed:1});
     now=2000;at(30);r.setPlayback({playing:false,speed:1});
     let pass=r.snapshot().markers[0];
-    assert.equal(pass.start.offset,0);assert.deepEqual(pass.stops.map(p=>p.offset),[20,30]);
-    assert.deepEqual(pass.starts.map(p=>p.offset),[0,20]);
+    assert.equal(pass.start.offset,0);assert.deepEqual(pass.stops.map(p=>p.offset),[20]);
+    assert.deepEqual(pass.starts.map(p=>p.offset),[0]);
     at(30);r.setPlayback({playing:true,speed:1});now=3000;at(40);r.end();
     pass=r.exportData().takes[0].markers[0];
-    assert.equal(pass.start.lineOffset,7);assert.deepEqual(pass.stops.map(p=>p.offset),[20,30,40]);
-    assert.deepEqual(pass.starts.map(p=>p.offset),[0,20,30]);
+    assert.equal(pass.start.lineOffset,7);assert.deepEqual(pass.stops.map(p=>p.offset),[20]);
+    const passes=r.exportData().takes[0].markers;
+    assert.deepEqual(passes.map(p=>p.id),['T1','T2','T3']);
+    assert.deepEqual(passes.map(p=>[p.start.offset,p.stop.offset]),[[0,20],[20,30],[30,40]]);
+    assert.ok(passes.every(p=>p.starts.length===1&&p.stops.length===1));
+    assert.equal(r.snapshot().lastDeductionMs,0);
     const restored=createTakeRecorder({load:()=>r.exportData()});
     assert.deepEqual(restored.snapshot().markers[0].stops,pass.stops);
     const edit=createTakeRecorder({now:()=>now});edit.start({text});edit.observe({offset:10,hash:textFingerprint(text)});edit.setPlayback({playing:true,speed:1});

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5.014</title>
+<title>INVIDE TELEPROMPT 1.5.015</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -224,7 +224,7 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5.014</span>
+        <span class="ver">Editor Ver 1.5.015</span>
     </header>
 
     <div class="editor-card">
@@ -617,7 +617,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.5.014</title>
+    <title>VI MONITOR ${mon.id} — 1.5.015</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
@@ -791,8 +791,8 @@ async function startPrompter() {
             const latestT = directorMarkers.filter(m=>m.kind==='take').at(-1)?.id;
             markerElements = directorMarkers.flatMap(marker=>{
                 const endpoints = marker.kind==='edit' ? [{anchor:marker.anchor,edge:'edit'}] : [
-                    ...(marker.starts || (marker.start?[marker.start]:[])).map(anchor=>({anchor,edge:'start'})),
-                    ...(marker.stops || (marker.stop?[marker.stop]:[])).map(anchor=>({anchor,edge:'end'}))
+                    ...((marker.start || marker.starts?.[0])?[{anchor:marker.start || marker.starts[0],edge:'start'}]:[]),
+                    ...((marker.stop || marker.stops?.at(-1))?[{anchor:marker.stop || marker.stops.at(-1),edge:'end'}]:[])
                 ];
                 return endpoints.map(({anchor,edge})=>{
                 const badge = document.createElement('span');

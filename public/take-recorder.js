@@ -87,14 +87,14 @@ function createTakeRecorder(options = {}) {
         persist();
         return snapshot();
     }
-    function stampStart(force = false) {
+    function stampStart() {
         if (!active || !position) return false;
         let pass = active.markers.find(m=>m.id===passId);
         if (!pass) {
             pass = {id:'T'+(active.markers.filter(m=>m.kind==='take').length+1),kind:'take',accepted:true};
             active.markers.push(pass); passId = pass.id;
         }
-        if (pass.start && !force) return false;
+        if (pass.start) return false;
         if (!pass.starts) pass.starts = pass.start ? [{...pass.start}] : [];
         const point = {...position,atMs:elapsed()};
         if (!pass.start) pass.start = {...point};
@@ -136,21 +136,25 @@ function createTakeRecorder(options = {}) {
         if (stopping || resuming) editId = null;
         closeSegment('재생 상태 변경');
         if (active && stopping) stampStop();
-        if (active && resuming && position) {
+        if (active && resuming) {
             const previousPass = active.markers.find(m=>m.id===passId);
             const previous = previousPass?.stop || previousPass?.start;
-            if (previous && previous.revision === position.revision && position.offset < previous.offset) {
+            const backward = !!(previous && position && previous.revision === position.revision && position.offset < previous.offset);
+            let replacement = false;
+            if (backward) {
                 prepareReread();
-                const replacement = !!(pending && pending.removedMs > 0);
+                replacement = !!(pending && pending.removedMs > 0);
                 if (replacement) confirmReread();
+            }
+            if (previousPass) {
                 const pass = {id:'T'+(active.markers.filter(m=>m.kind==='take').length+1),kind:'take',accepted:true,replacement};
                 active.markers.push(pass); passId = pass.id;
-                notice = replacement ? pass.id+' 자동 교체 · 기존 낭독 구간을 OK컷에서 제외했습니다.' : pass.id+' 시작 · 이 위치의 이전 시간 기록이 없어 감산하지 않았습니다.';
+                notice = replacement ? pass.id+' 자동 교체 · 기존 낭독 구간을 OK컷에서 제외했습니다.' : backward ? pass.id+' 시작 · 이 위치의 이전 시간 기록이 없어 감산하지 않았습니다.' : pass.id+' 새 구간 시작';
             }
         }
         if (active && resuming && !position) notice = '현재 중앙의 텍스트 위치를 확인할 수 없어 자동 감산하지 않았습니다.';
         playback = {...next};
-        if (playback.playing && playback.speed>0) stampStart(resuming);
+        if (playback.playing && playback.speed>0) stampStart();
         if (playback.playing) pending = null;
         if (active) active.events.push({type:'playback', atMs:elapsed(), ...playback});
         openSegment();
