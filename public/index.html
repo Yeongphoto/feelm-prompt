@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>INVIDE TELEPROMPT 1.5.016</title>
+<title>INVIDE TELEPROMPT 1.5.017</title>
 <style>
     /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
     :root {
@@ -215,6 +215,14 @@
     .action-btn:hover { background: rgba(255, 255, 255, 0.1); }
 
     .sync-info { font-size: 11px; color: #00e5ff; opacity: 0.8; }
+    .project-bar { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:10px 16px; border-bottom:1px solid var(--border-color); }
+    .project-bar button { min-height:32px; font-size:12px; }
+    .project-bar button:disabled { opacity:0.45; cursor:wait; }
+    .project-info { margin-left:auto; min-width:0; max-width:50%; display:flex; align-items:center; gap:10px; font-size:12px; }
+    #project-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #project-status { color:var(--text-dim); white-space:nowrap; }
+    #project-status[data-state="dirty"] { color:#f0bb6b; }
+    #project-status[data-state="error"] { color:#ff7d8d; white-space:normal; }
     
     input[type="checkbox"] { accent-color: var(--accent-color); width: 16px; height: 16px; }
 </style>
@@ -224,15 +232,22 @@
 <div id="editor-container">
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
-        <span class="ver">Editor Ver 1.5.016</span>
+        <span class="ver">Editor Ver 1.5.017</span>
     </header>
 
     <div class="editor-card">
+        <div class="project-bar" aria-label="프로젝트 파일">
+            <button class="tool-btn" id="project-save" title="프로젝트 저장 (Ctrl+S)">저장</button>
+            <button class="tool-btn" id="project-save-as" title="다른 이름으로 저장 (Ctrl+Shift+S)">다른 이름으로 저장</button>
+            <button class="tool-btn" id="project-open" title="프로젝트 불러오기 (Ctrl+O)">불러오기</button>
+            <input type="file" id="project-input" accept=".invide" hidden>
+            <div class="project-info"><span id="project-name">제목 없음.invide</span><span id="project-status" role="status" aria-live="polite">저장 전</span></div>
+        </div>
         <div class="toolbar">
             <div class="tool-group">
-                <button class="action-btn" onclick="saveScript()" title="SAVE" style="font-size: 18px; padding: 4px 10px;">💾</button>
+                <button class="tool-btn" onclick="saveScript()" title="대본만 HTML로 내보내기">HTML 내보내기</button>
                 <input type="file" id="fileInput" accept=".html" style="display:none;" onchange="loadScript(event)">
-                <button class="action-btn" onclick="document.getElementById('fileInput').click()" title="LOAD" style="font-size: 18px; padding: 4px 10px;">📂</button>
+                <button class="tool-btn" onclick="document.getElementById('fileInput').click()" title="기존 HTML 대본 가져오기">HTML 가져오기</button>
             </div>
             <div class="divider"></div>
             <div class="tool-group">
@@ -285,7 +300,7 @@
                 1) 내용을 작성하고 START를 누르면 작동창이 전체 화면으로 팝업 됩니다.<br>
                 2) 듀얼 모니터를 지원합니다. (단독 방향 수정)<br>
                 3) [방향키]와 [스페이스]로 수동으로 작동시킬 수 있습니다.<br>
-                4) SAVE시 Html 형태로 저장 및 불러오기 가능합니다.
+                4) 저장·다른 이름으로 저장·불러오기로 대본과 기록을 하나의 프로젝트 파일로 관리합니다.
             </div>
         </div>
     </div>
@@ -335,6 +350,7 @@
 
 <script src="take-recorder.js"></script>
 <script src="control-room.js"></script>
+<script src="project-format.js"></script>
 <script>
 // ---------------------------------------------
 // [추가] 마우스 우클릭(컨텍스트 메뉴) 방지 잠금
@@ -347,9 +363,9 @@ const playbackState = { playing: false, speed: 2 };
 let autoTakeArmed = true;
 let latestTakePoint = null;
 const takeStorageKey = 'invide.take-records.v1';
-const takeRecorder = createTakeRecorder({
+let takeRecorder = createTakeRecorder({
     load: () => { try { return JSON.parse(localStorage.getItem(takeStorageKey) || '[]'); } catch (_) { return []; } },
-    save: records => localStorage.setItem(takeStorageKey, JSON.stringify(records))
+    save: records => { localStorage.setItem(takeStorageKey, JSON.stringify(records)); window.projectFiles?.refreshStatus(); }
 });
 function publishTakeState() {
     const state = takeRecorder.snapshot();
@@ -357,10 +373,9 @@ function publishTakeState() {
 }
 let takeSaveTick = 0;
 setInterval(() => {
-    if (++takeSaveTick % 4 === 0) takeRecorder.persist();
+    if (++takeSaveTick % 4 === 0) { takeRecorder.persist(); window.projectFiles?.refreshStatus(); }
     publishTakeState();
 }, 250);
-addEventListener('beforeunload', () => takeRecorder.end('편집기 종료'));
 function exportTakeRecords() {
     const data = {...takeRecorder.exportData(), productVersion:document.querySelector('.ver').textContent.replace('Editor Ver ', '')};
     const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
@@ -519,8 +534,12 @@ function loadScript(event) {
 
     const reader = new FileReader();
     reader.onload = function(e) {
-        document.getElementById('scriptInput').innerHTML = e.target.result;
+        document.getElementById('scriptInput').innerHTML = window.projectFiles.sanitizeScript(e.target.result);
         normalizeScriptFonts();
+        savedSelection = null; currentCaret = null;
+        const input = document.getElementById('scriptInput');
+        broadcastCommand('syncCaret', {caret:null, html:input.innerHTML});
+        window.projectFiles.refreshStatus();
         event.target.value = '';
     };
     reader.readAsText(file);
@@ -617,7 +636,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.5.016</title>
+    <title>VI MONITOR ${mon.id} — 1.5.017</title>
     <style>
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
@@ -1070,7 +1089,8 @@ function broadcastCommand(cmd, val = null, source = null) {
     if (cmd === 'spaceToggle') {
         if (!playbackState.playing && autoTakeArmed && childWindows.some(win=>!win.closed)) {
             const input = document.getElementById('scriptInput');
-            takeRecorder.start({html:input.innerHTML,text:input.textContent,anchor:currentCaret});
+            if (!takeRecorder.resumeSavedTake()) takeRecorder.start({html:input.innerHTML,text:input.textContent,anchor:currentCaret});
+            takeRecorder.setScript(input.innerHTML,input.textContent);
             takeRecorder.observe(latestTakePoint);
             autoTakeArmed = false;
             publishTakeState();
@@ -1144,7 +1164,8 @@ window.addEventListener("message", (e) => {
             }
             if (e.data.cmd === 'takeStart') {
                 const input = document.getElementById('scriptInput');
-                takeRecorder.start({html:input.innerHTML,text:input.textContent,anchor:currentCaret});
+                if (!takeRecorder.resumeSavedTake()) takeRecorder.start({html:input.innerHTML,text:input.textContent,anchor:currentCaret});
+                takeRecorder.setScript(input.innerHTML,input.textContent);
                 takeRecorder.observe(latestTakePoint);
             }
             if (e.data.cmd === 'takePosition') { latestTakePoint=e.data.val; takeRecorder.observe(e.data.val); return; }
@@ -1176,5 +1197,6 @@ window.addEventListener("message", (e) => {
     }
 });
 </script>
+<script src="project-files.js"></script>
 </body>
 </html>

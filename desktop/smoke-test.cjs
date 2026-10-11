@@ -9,7 +9,7 @@ async function waitFor(predicate) {
     throw new Error('Native window check timed out');
 }
 
-async function run({ app, editor, prompts, screen, output }) {
+async function run({ app, editor, prompts, screen, dialog, output }) {
     const report = { ok: false, displays: screen.getAllDisplays().length };
     try {
         const count = Math.min(3, report.displays);
@@ -427,6 +427,7 @@ async function run({ app, editor, prompts, screen, output }) {
         assert.equal(editor.isDestroyed(), false);
         report.escapeHandler = true;
         report.restart = true;
+        await require('./project-smoke.cjs').runProjectSmoke({editor,dialog,output,report});
         report.ok = true;
     } catch (error) {
         report.error = error.stack;

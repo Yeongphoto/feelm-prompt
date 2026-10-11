@@ -1,0 +1,53 @@
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+const format = require('../public/project-format.js');
+
+function createProjectStore({ dialog, parent, initialPath = null }) {
+    let currentPath = initialPath;
+    let pendingOpen = null;
+    const filters = [{ name: 'INVIDE 프로젝트', extensions: ['invide'] }];
+    async function save({ contents, saveAs = false, suggestedName = '제목 없음.invide' }) {
+        if (Buffer.byteLength(contents, 'utf8') > format.MAX_BYTES) throw new Error('프로젝트 파일은 50MB 이하만 저장할 수 있습니다.');
+        format.parse(contents);
+        let target = currentPath;
+        if (saveAs || !target) {
+            const result = await dialog.showSaveDialog(parent(), {
+                title: saveAs ? '프로젝트 다른 이름으로 저장' : '프로젝트 저장', filters,
+                defaultPath: currentPath || path.basename(suggestedName), properties: ['showOverwriteConfirmation']
+            });
+            if (result.canceled || !result.filePath) return { canceled: true };
+            target = result.filePath;
+            if (!target.toLowerCase().endsWith('.invide')) target += '.invide';
+        }
+        const temporary = path.join(path.dirname(target), '.' + path.basename(target) + '.' + randomUUID() + '.tmp');
+        try {
+            const handle = await fs.open(temporary, 'wx');
+            try { await handle.writeFile(contents, 'utf8'); await handle.sync(); }
+            finally { await handle.close(); }
+            await fs.rename(temporary, target);
+        } finally { await fs.unlink(temporary).catch(() => {}); }
+        currentPath = target;
+        return { canceled: false, name: path.basename(target), path: target };
+    }
+    async function open() {
+        const result = await dialog.showOpenDialog(parent(), {
+            title: '프로젝트 불러오기', filters, properties: ['openFile']
+        });
+        if (result.canceled || !result.filePaths?.length) return { canceled: true };
+        const target = result.filePaths[0];
+        if ((await fs.stat(target)).size > format.MAX_BYTES) throw new Error('프로젝트 파일은 50MB 이하만 불러올 수 있습니다.');
+        const contents = await fs.readFile(target, 'utf8');
+        format.parse(contents);
+        const token = randomUUID();
+        pendingOpen = { token, path: target };
+        return { canceled: false, contents, token, name: path.basename(target) };
+    }
+    function acceptOpen(token) {
+        if (!pendingOpen || token !== pendingOpen.token) throw new Error('불러오기 요청이 만료되었습니다.');
+        currentPath = pendingOpen.path;
+        pendingOpen = null;
+    }
+    return { save, open, acceptOpen };
+}
+module.exports = { createProjectStore };

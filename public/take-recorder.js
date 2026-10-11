@@ -7,8 +7,27 @@ function createTakeRecorder(options = {}) {
     if (!Array.isArray(takes)) takes = [];
     takes = takes.filter(t => t && Number.isFinite(t.number) && Array.isArray(t.segments) && Array.isArray(t.events));
     for (const take of takes) if (!Number.isInteger(take.sessionId) || take.sessionId < 1) take.sessionId = 1;
+    // Older local records predate T/E markers and position samples; keep their measured times.
+    const plainText = options.plainText || (html => html.replace(/<[^>]*>/g, ''));
+    takes.forEach((take, index) => {
+        take.id ||= 'legacy-' + take.sessionId + '-' + take.number + '-' + index;
+        take.scriptHtml ||= '';
+        take.durationMs ||= 0; take.readingMs ||= 0;
+        if (!Array.isArray(take.markers)) take.markers = [];
+        if (!Array.isArray(take.scriptVersions) || !take.scriptVersions.length) {
+            const text = plainText(take.scriptHtml);
+            take.scriptVersions = [{id:1,html:take.scriptHtml,text,hash:textFingerprint(text),legacy:true}];
+        }
+        take.segments.forEach(segment => {
+            if (!Array.isArray(segment.samples)) segment.samples = [];
+            if (!Number.isInteger(segment.revision)) segment.revision = 1;
+        });
+    });
     let sessionId = Number.isInteger(loaded?.currentSession) && loaded.currentSession > 0 ? loaded.currentSession : Math.max(1,...takes.map(t=>t.sessionId));
     let sessions = Array.isArray(loaded?.sessions) ? loaded.sessions.filter(s=>s && Number.isInteger(s.id) && s.id>0) : [];
+    for (const id of new Set(takes.map(t=>t.sessionId))) {
+        if (!sessions.some(s=>s.id===id)) sessions.push({id,startedAt:takes.find(t=>t.sessionId===id).startedAt || wall(),endedAt:id===sessionId?null:wall(),legacy:true});
+    }
     if (!sessions.some(s=>s.id===sessionId)) sessions.push({id:sessionId,startedAt:wall(),endedAt:null});
     for (const take of takes) {
         if (take.status === 'recording') {
@@ -28,6 +47,8 @@ function createTakeRecorder(options = {}) {
     let notice = '';
     let passId = null;
     let editId = null;
+    const lastSavedTake = takes.filter(t=>t.sessionId===sessionId).at(-1);
+    let savedTake = options.resumeSavedTake && lastSavedTake?.status==='interrupted' && lastSavedTake.reason==='복구: 마지막 저장 시점에서 중단' ? lastSavedTake : null;
     const elapsed = () => active ? Math.max(0, clock() - started) : 0;
     function closeSegment(reason) {
         if (!segment || !active) return;
@@ -74,6 +95,7 @@ function createTakeRecorder(options = {}) {
     }
     function start({html = '', text = '', anchor = null} = {}) {
         if (active) return snapshot();
+        savedTake = null;
         started = clock();
         active = {id:wall() + '-' + (takes.length + 1), sessionId, number:Math.max(0, ...takes.filter(t=>t.sessionId===sessionId).map(t => t.number)) + 1,
             startedAt:wall(), endedAt:null, status:'recording', durationMs:0, readingMs:0,
@@ -86,6 +108,18 @@ function createTakeRecorder(options = {}) {
         openSegment(anchor);
         persist();
         return snapshot();
+    }
+    function resumeSavedTake() {
+        if (!savedTake || active) return false;
+        active = savedTake; savedTake = null;
+        started = clock() - active.durationMs;
+        active.status = 'recording'; active.endedAt = null; active.reason = null;
+        passId = active.markers.filter(m=>m.kind==='take').at(-1)?.id || null;
+        // The saved checkpoint closes the reading interval. Resume with fresh position samples.
+        position = null; lastPosition = null; pending = null; undo = null; editId = null;
+        active.events.push({type:'project-resume',atMs:elapsed()});
+        notice = '프로젝트 기록 이어가기 · 파일을 닫아 둔 시간은 누적하지 않습니다.';
+        persist(); return true;
     }
     function stampStart() {
         if (!active || !position) return false;
@@ -161,6 +195,7 @@ function createTakeRecorder(options = {}) {
         persist();
     }
     function resetSession() {
+        savedTake = null;
         end('세션 초기화');
         sessions.find(s=>s.id===sessionId).endedAt = wall();
         sessionId = Math.max(sessionId,...sessions.map(s=>s.id),...takes.map(t=>t.sessionId)) + 1;
@@ -283,7 +318,7 @@ function createTakeRecorder(options = {}) {
         persist(); return snapshot();
     }
     persist();
-    return {start, end, setPlayback, mark, snapshot, persist, exportData, setScript, observe, prepareReread, confirmReread, cancelReread, undoReread, resetSession};
+    return {start, end, setPlayback, mark, snapshot, persist, exportData, setScript, observe, prepareReread, confirmReread, cancelReread, undoReread, resetSession, resumeSavedTake};
 }
 function scriptChange(before, after) {
     let start=0;

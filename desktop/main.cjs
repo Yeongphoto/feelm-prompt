@@ -1,12 +1,14 @@
-const { app, BrowserWindow, ipcMain, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, dialog } = require('electron');
 const path = require('node:path');
 const { orderDisplays, promptWindowOptions } = require('./display-layout.cjs');
+const { createProjectStore } = require('./project-store.cjs');
 
 let editor;
 let session = 0;
 const prompts = new Map();
 const smokeOutput = process.argv.find(arg => arg.startsWith('--smoke-test='))?.slice('--smoke-test='.length);
 if (smokeOutput) app.setPath('userData', path.join(path.dirname(smokeOutput), 'smoke-profile'));
+const projectStore = createProjectStore({ dialog, parent: () => editor });
 
 function closeSession(sessionId) {
     for (const [win, id] of [...prompts]) {
@@ -38,6 +40,14 @@ function createEditor() {
         }
     });
     editor.removeMenu();
+    editor.webContents.on('will-prevent-unload', event => {
+        const choice = dialog.showMessageBoxSync(editor, {
+            type: 'question', title: '저장하지 않은 변경사항',
+            message: '저장하지 않은 변경사항이 있습니다. 저장하지 않고 종료할까요?',
+            buttons: ['계속 편집', '저장하지 않고 종료'], defaultId: 0, cancelId: 0
+        });
+        if (choice === 1) event.preventDefault();
+    });
     editor.webContents.on('will-navigate', event => event.preventDefault());
     editor.webContents.setWindowOpenHandler(({ url, frameName, features }) => {
         if (url !== 'about:blank' || !/^VI_MONITOR_[123]$/.test(frameName)) return { action: 'deny' };
@@ -75,9 +85,36 @@ function createEditor() {
     });
     const loaded = editor.loadFile(path.join(__dirname, '..', 'public', 'index.html'));
     if (smokeOutput) loaded.then(() => require('./smoke-test.cjs').run({
-        app, editor, prompts, screen, output: smokeOutput
+        app, editor, prompts, screen, dialog, output: smokeOutput
     }));
 }
+
+function requireEditor(event) {
+    if (!editor || editor.isDestroyed() || event.sender !== editor.webContents) throw new Error('Invalid sender');
+}
+ipcMain.handle('teleprompter:project-save', async (event, request) => {
+    requireEditor(event);
+    try { return await projectStore.save(request); }
+    catch (error) { return { error: error.message }; }
+});
+ipcMain.handle('teleprompter:project-open', async event => {
+    requireEditor(event);
+    try { return await projectStore.open(); }
+    catch (error) { return { error: error.message }; }
+});
+ipcMain.handle('teleprompter:project-accept-open', (event, token) => {
+    requireEditor(event);
+    projectStore.acceptOpen(token);
+});
+ipcMain.handle('teleprompter:project-confirm-replace', async event => {
+    requireEditor(event);
+    const result = await dialog.showMessageBox(editor, {
+        type: 'question', title: '프로젝트 불러오기',
+        message: '저장하지 않은 변경사항이 있습니다. 저장하지 않고 선택한 프로젝트를 불러올까요?',
+        buttons: ['취소', '불러오기'], defaultId: 0, cancelId: 0
+    });
+    return result.response === 1;
+});
 
 ipcMain.handle('teleprompter:get-displays', event => {
     if (!editor || editor.isDestroyed() || event.sender !== editor.webContents) throw new Error('Invalid sender');
