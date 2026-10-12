@@ -175,10 +175,11 @@ async function run({ app, editor, prompts, screen, dialog, output }) {
         await waitFor(async () => await first.webContents.executeJavaScript("!!document.querySelector('.script-stamp[data-stamp-id=E1]')"));
         const beforeAutomaticCut = await editor.webContents.executeJavaScript('takeRecorder.snapshot().okMs');
         const previousStamp = await editor.webContents.executeJavaScript("takeRecorder.snapshot().markers.filter(m=>m.kind==='take').at(-1).id");
-        const gapPoint = await first.webContents.executeJavaScript("(() => {const savedPos=pos,savedHeight=el.style.lineHeight;el.style.lineHeight='2';alignCaret({path:[0,0],offset:1500});pos-=parseFloat(getComputedStyle(el).lineHeight)/2;el.style.top=pos+'px';const point=captureTakePosition();el.style.lineHeight=savedHeight;pos=savedPos;el.style.top=pos+'px';captureTakePosition();return point;})()");
+        const gapPoint = await first.webContents.executeJavaScript("(() => {const savedPos=pos,savedHeight=el.style.lineHeight;el.style.lineHeight='2';alignCaret({path:[0,0],offset:1500});pos-=parseFloat(getComputedStyle(el).lineHeight)/2;el.style.top=pos+'px';const point=captureTakePosition();el.style.lineHeight=savedHeight;pos=savedPos;el.style.top=pos+'px';motion.seek(pos,false);syncToMain(true);captureTakePosition();return point;})()");
         assert.ok(gapPoint && Number.isFinite(gapPoint.offset),'missing position in line spacing');
+        await first.webContents.executeJavaScript("alignCaret({path:[0,0],offset:1500});new Promise(resolve=>setTimeout(resolve,100))");
         const stampAlignment = await first.webContents.executeJavaScript("(() => {const savedPos=pos;pos+=17;el.style.top=pos+'px';const point=captureTakePosition();const y=markerY(point);const center=stage.getBoundingClientRect().top+540*stage.getBoundingClientRect().width/1920;pos=savedPos;el.style.top=pos+'px';captureTakePosition();return Math.abs(y-center);})()");
-        assert.ok(stampAlignment<1,'stamp must align with the reading guide between lines');
+        assert.ok(stampAlignment<1,'stamp must align with the reading guide between lines: ' + stampAlignment);
         await first.webContents.executeJavaScript("alignCaret({path:[0,0],offset:1500});captureTakePosition();document.getElementById('playbackToggle').click()");
         await waitFor(async () => await editor.webContents.executeJavaScript('takeRecorder.snapshot().canUndo'));
         const replacementStamp = await editor.webContents.executeJavaScript("takeRecorder.snapshot().markers.filter(m=>m.kind==='take'&&m.replacement&&m.accepted!==false).at(-1).id");
@@ -385,11 +386,26 @@ async function run({ app, editor, prompts, screen, dialog, output }) {
         } finally { first.webContents.debugger.detach(); }
         await waitFor(async () => (await Promise.all([...prompts.keys()].map(win => win.webContents.executeJavaScript('playing')))).every(Boolean));
         report.dragResume = true;
-        const step = await first.webContents.executeJavaScript(`new Promise(resolve => requestAnimationFrame(() => {
-            const before = pos;
-            requestAnimationFrame(() => resolve(pos - before));
-        }))`);
-        assert.ok(Math.abs(step + 1.25) < 0.01, 'New speed 2.5 must move 1.25 canvas pixels per frame');
+        const step = await first.webContents.executeJavaScript(`(async()=>{
+            const before=motion.position(),at=performance.timeOrigin+performance.now();
+            await new Promise(resolve=>setTimeout(resolve,200));
+            return {distance:motion.position()-before,elapsed:performance.timeOrigin+performance.now()-at};
+        })()`);
+        assert.ok(Math.abs(step.distance+step.elapsed*75/1000)<0.1,'Speed 2.5 must move 75 canvas pixels per elapsed second');
+        await first.webContents.executeJavaScript(`(()=>{
+            const until=performance.now()+400;
+            while(performance.now()<until) {}
+        })()`);
+        const sharedTime = await first.webContents.executeJavaScript('performance.timeOrigin+performance.now()');
+        const recovered = await Promise.all([...prompts.keys()].map(win=>win.webContents.executeJavaScript('motion.position('+sharedTime+')')));
+        assert.ok(recovered.every(value=>Math.abs(value-recovered[0])<0.1),'A renderer stall must not accumulate output position drift');
+        await editor.webContents.executeJavaScript("broadcastCommand('setPlaying',false)");
+        await waitFor(async()=>(await Promise.all([...prompts.keys()].map(win=>win.webContents.executeJavaScript('!playing')))).every(Boolean));
+        const pausedPositions=await Promise.all([...prompts.keys()].map(win=>win.webContents.executeJavaScript('pos')));
+        assert.ok(pausedPositions.every(value=>Math.abs(value-pausedPositions[0])<0.1),'Pause must settle all outputs at the same position after a stall');
+        await editor.webContents.executeJavaScript("broadcastCommand('setPlaying',true)");
+        await waitFor(async()=>(await Promise.all([...prompts.keys()].map(win=>win.webContents.executeJavaScript('playing')))).every(Boolean));
+        report.elapsedTimeStallRecovery = true;
         await editor.webContents.executeJavaScript("for(let i=0;i<5;i++) broadcastCommand('speedDown')");
         await waitFor(async () => (await Promise.all([...prompts.keys()].map(win => win.webContents.executeJavaScript('speed === 0 && !playing')))).every(Boolean));
         await first.webContents.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown', {code:'Space', key:' '}))");
