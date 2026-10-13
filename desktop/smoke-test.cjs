@@ -13,7 +13,9 @@ async function run({ app, editor, prompts, screen, dialog, output }) {
     const report = { ok: false, displays: screen.getAllDisplays().length };
     try {
         const count = Math.min(3, report.displays);
+        assert.equal(await editor.webContents.executeJavaScript("!takeRecordingEnabled && !document.getElementById('take-enabled').checked && document.getElementById('take-mode-label').textContent==='OFF'"),true);
         await editor.webContents.executeJavaScript(`(() => {
+            setTakeRecordingEnabled(true);
             localStorage.removeItem('invide.control-room.layout.v1');
             localStorage.removeItem('invide.control-room.layout.v2');
             const input = document.getElementById('scriptInput');
@@ -449,6 +451,33 @@ async function run({ app, editor, prompts, screen, dialog, output }) {
         report.escapeHandler = true;
         report.restart = true;
         await waitFor(async()=>await editor.webContents.executeJavaScript("!document.getElementById('take-enabled').disabled"));
+        await editor.webContents.executeJavaScript('startPrompter()');
+        await waitFor(()=>prompts.size===count && [...prompts.keys()].every(win=>win.promptReady));
+        let editDirector=[...prompts.keys()].find(win=>win.promptId===1);
+        editDirector.show();
+        await editDirector.webContents.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' '}))");
+        await waitFor(async()=>await editor.webContents.executeJavaScript('takeRecorder.snapshot().recording && takeRecorder.snapshot().durationMs>500'));
+        await editDirector.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
+        await waitFor(async()=>await editor.webContents.executeJavaScript('!playbackState.playing'));
+        const editBefore=await editor.webContents.executeJavaScript('takeRecorder.snapshot()');
+        await editor.webContents.executeJavaScript("document.getElementById('scriptInput').insertAdjacentHTML('beforeend','<div>수정 후 이어 읽기 검증</div>');document.getElementById('scriptInput').dispatchEvent(new Event('input',{bubbles:true}))");
+        await editDirector.webContents.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' '}))");
+        await waitFor(async()=>await editor.webContents.executeJavaScript('playbackState.playing'));
+        const editAfter=await editor.webContents.executeJavaScript('takeRecorder.snapshot()');
+        assert.equal(editAfter.number,editBefore.number);
+        assert.ok(editAfter.durationMs>=editBefore.durationMs,'Editing and replaying must preserve elapsed time in the same output run');
+        await editor.webContents.executeJavaScript('closePrompters()');
+        await waitFor(()=>prompts.size===0);
+        await editor.webContents.executeJavaScript('startPrompter()');
+        await waitFor(()=>prompts.size===count && [...prompts.keys()].every(win=>win.promptReady));
+        editDirector=[...prompts.keys()].find(win=>win.promptId===1);editDirector.show();
+        await editDirector.webContents.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' '}))");
+        await waitFor(async()=>await editor.webContents.executeJavaScript('takeRecorder.snapshot().recording'));
+        assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().number'),editBefore.number+1,'Closing outputs and START begins a new TAKE');
+        await editor.webContents.executeJavaScript('closePrompters()');
+        await waitFor(()=>prompts.size===0);
+        await waitFor(async()=>await editor.webContents.executeJavaScript("!document.getElementById('take-enabled').disabled"));
+        report.takeOnEditingPreservesElapsedUntilOutputClose=true;
         await editor.webContents.executeJavaScript(`(() => {
             window.offRecordBefore=JSON.stringify(takeRecorder.exportData().takes);
             window.offCalls=0;
@@ -490,7 +519,8 @@ async function run({ app, editor, prompts, screen, dialog, output }) {
         })()`);
         assert.equal(await editor.webContents.executeJavaScript('takeRecordingEnabled'),false);
         await editor.webContents.executeJavaScript('delete offProject.settings.takeEnabled;projectFiles.applyProject(offProject)');
-        assert.equal(await editor.webContents.executeJavaScript('takeRecordingEnabled'),true);
+        assert.equal(await editor.webContents.executeJavaScript('takeRecordingEnabled'),false);
+        await editor.webContents.executeJavaScript('setTakeRecordingEnabled(true)');
         report.takeOffTimerPreservesRecordsAndProjectChoice = true;
         await require('./project-smoke.cjs').runProjectSmoke({editor,dialog,output,report});
         await require('./update-smoke.cjs').run({editor,output,report});

@@ -133,7 +133,7 @@
         currentEditorRatio = project.view.editorRatio;
         latestTakePoint = null;
         const settings = project.settings;
-        setTakeRecordingEnabled(settings.takeEnabled !== false);
+        setTakeRecordingEnabled(settings.takeEnabled === true);
         document.getElementById('globalSize').value = settings.size;
         document.getElementById('globalHeight').value = settings.lineHeight;
         document.getElementById('globalMargin').value = settings.margin;

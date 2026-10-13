@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" href="app-updates.css">
-<title>INVIDE TELEPROMPT 1.6.005</title>
+<title>INVIDE TELEPROMPT 1.6.006</title>
 <style>
     .take-mode { display:inline-flex; align-items:center; gap:9px; margin-left:auto; margin-right:18px; color:#b9c5d0; font-size:13px; cursor:pointer; white-space:nowrap; }
     .take-mode input { accent-color:#00cddd; width:17px; height:17px; margin:0; cursor:pointer; }
@@ -252,7 +252,7 @@
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
         <div id="app-updates" hidden><span role="status" aria-live="polite"></span><button type="button" data-details>업데이트 안내</button></div>
-        <span class="ver">Editor Ver 1.6.005</span>
+        <span class="ver">Editor Ver 1.6.006</span>
     </header>
 
     <div class="editor-card">
@@ -366,7 +366,7 @@
 
         <div class="action-area">
             <div class="sync-info">● 단축키: [Space] 재생/정지 | [↑ ↓] 줄 이동 | [← →] 속도 조절</div>
-            <label class="take-mode" title="START 전에 선택 · 출력 중에는 변경할 수 없습니다."><input id="take-enabled" type="checkbox" role="switch" checked><span>Take 기록 <b id="take-mode-label">ON</b></span></label>
+            <label class="take-mode" title="START 전에 선택 · 출력 중에는 변경할 수 없습니다."><input id="take-enabled" type="checkbox" role="switch"><span>Take 기록 <b id="take-mode-label">OFF</b></span></label>
             <button class="open-btn" onclick="startPrompter()">START</button>
         </div>
     </div>
@@ -387,7 +387,7 @@ let closingPrompters = false;
 const playbackState = { playing: false, speed: 2 };
 const playbackClock = createPlaybackClock();
 const elapsedTimer = createElapsedTimer();
-let takeRecordingEnabled = true;
+let takeRecordingEnabled = false;
 let startingPrompters = false;
 function updateTakeModeControl() {
     const input = document.getElementById('take-enabled');
@@ -692,7 +692,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.005</title>
+    <title>VI MONITOR ${mon.id} — 1.6.006</title>
     <style>
         img { max-width:100%; height:auto; }
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }

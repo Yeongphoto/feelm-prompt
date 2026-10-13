@@ -62,7 +62,7 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         assert.equal(fs.readFileSync(a, 'utf8'), original);
         nextSave = null;
         assert.equal(await editor.webContents.executeJavaScript('projectFiles.saveProject(true)'), false);
-        await editor.webContents.executeJavaScript("document.getElementById('scriptInput').innerHTML='<div>변경됨</div>';projectFiles.refreshStatus()");
+        await editor.webContents.executeJavaScript("document.getElementById('globalSize').value=150;updateEditorStyle();document.getElementById('scriptInput').innerHTML='<div>변경됨</div>';projectFiles.refreshStatus()");
         const before = await editor.webContents.executeJavaScript('JSON.stringify(projectFiles.buildProject().script)');
         fs.writeFileSync(bad, '{not-json'); nextOpen = bad;
         assert.equal(await editor.webContents.executeJavaScript('projectFiles.loadProject()'), false);
@@ -74,11 +74,13 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         dialog.showMessageBox = async () => ({ response: 1 });
         assert.equal(await editor.webContents.executeJavaScript('projectFiles.loadProject()'), true);
         const restored = await editor.webContents.executeJavaScript(`({html:document.getElementById('scriptInput').innerHTML,align:currentAlign,
+            size:Number(document.getElementById('globalSize').value),editorSize:getComputedStyle(document.getElementById('scriptInput')).fontSize,
             speed:playbackState.speed,playing:playbackState.playing,recording:takeRecorder.snapshot().recording,
             duration:takeRecorder.snapshot().durationMs,markers:takeRecorder.snapshot().markers.length,
             mirror:document.getElementById('m3Y').checked,dirty:projectFiles.isDirty()})`);
         const latest = JSON.parse(original).records.takes.at(-1);
         assert.equal(restored.html, saved.script.html); assert.equal(restored.align, 'center');
+        assert.equal(restored.size,96); assert.equal(restored.editorSize,'48px');
         assert.equal(restored.speed, 1.5); assert.equal(restored.playing, false); assert.equal(restored.recording, false);
         assert.equal(restored.duration, latest.durationMs); assert.equal(restored.markers, latest.markers.length);
         assert.equal(restored.mirror, true); assert.equal(restored.dirty, false);
@@ -100,6 +102,7 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         })()`);
         assert.equal(await web.webContents.executeJavaScript('projectFiles.loadProject()'), true);
         assert.equal(await web.webContents.executeJavaScript('document.getElementById("scriptInput").textContent'), '프로젝트 대본 한글두 번째 줄');
+        assert.equal(await web.webContents.executeJavaScript('Number(document.getElementById("globalSize").value)'),96);
         assert.equal(await web.webContents.executeJavaScript('projectFiles.saveProject()'), true);
         assert.equal(await web.webContents.executeJavaScript('webPickerCount'), 0, 'Save must overwrite the opened web file');
         assert.equal(await web.webContents.executeJavaScript('projectFiles.saveProject(true)'), true);
@@ -120,6 +123,8 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
             await new Promise(resolve=>setTimeout(resolve,100));
         }
         assert.ok(director,'Director output must open for the restored project');
+        assert.equal(await director.webContents.executeJavaScript("getComputedStyle(document.getElementById('tele')).fontSize"),'96px');
+        report.projectFontSizeRestoredInWebEditorAndOutput = true;
         const loadedNumber=await editor.webContents.executeJavaScript('takeRecorder.snapshot().number');
         const loadedDuration=await editor.webContents.executeJavaScript('takeRecorder.snapshot().durationMs');
         await director.webContents.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' '}))");
