@@ -31,6 +31,15 @@ test('common project format round-trips script, settings, clocks, samples and T 
     assert.equal(source.records.takes[0].markers[0].id, 'T1');
     assert.equal(source.records.takes[0].readingMs, 1000);
 });
+test('Take recording choice round-trips and legacy projects remain accepted',()=>{
+    const source=fixture();
+    assert.equal(format.parse(format.stringify(source)).settings.takeEnabled,undefined);
+    for(const enabled of [true,false]) {
+        source.settings.takeEnabled=enabled;
+        assert.equal(format.parse(format.stringify(source)).settings.takeEnabled,enabled);
+    }
+    source.settings.takeEnabled='OFF';assert.throws(()=>format.stringify(source));
+});
 test('invalid, future and incomplete project files fail before restoration', () => {
     assert.throws(() => format.parse('<html>legacy script</html>'));
     for (const mutate of [p => p.formatVersion = 2, p => p.kind = 'other',

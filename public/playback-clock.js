@@ -11,4 +11,13 @@ function createPlaybackClock(clock = () => performance.timeOrigin + performance.
     function seek(pos, increment = true) { anchor = {...anchor,pos,at:clock(),serial:anchor.serial+(increment?1:0)}; return {...anchor}; }
     return {position,update,transition,seek,snapshot:()=>({...anchor})};
 }
-if (typeof module !== 'undefined') module.exports = {createPlaybackClock};
+function createElapsedTimer(clock = () => performance.now()) {
+    let started = null, duration = 0;
+    return {
+        start() { if (started === null) started = clock() - duration; },
+        stop() { if (started !== null) { duration = Math.max(0, clock()-started); started = null; } },
+        reset() { started = null; duration = 0; },
+        snapshot() { return {durationMs:started === null ? duration : Math.max(0,clock()-started),recording:started !== null}; }
+    };
+}
+if (typeof module !== 'undefined') module.exports = {createPlaybackClock,createElapsedTimer};

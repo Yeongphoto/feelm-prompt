@@ -3,8 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" href="app-updates.css">
-<title>INVIDE TELEPROMPT 1.6.004</title>
+<title>INVIDE TELEPROMPT 1.6.005</title>
 <style>
+    .take-mode { display:inline-flex; align-items:center; gap:9px; margin-left:auto; margin-right:18px; color:#b9c5d0; font-size:13px; cursor:pointer; white-space:nowrap; }
+    .take-mode input { accent-color:#00cddd; width:17px; height:17px; margin:0; cursor:pointer; }
+    .take-mode b { display:inline-block; min-width:26px; margin-left:6px; color:#00d9ed; font-size:12px; }
+    .take-mode:has(input:disabled) { opacity:.55; cursor:default; }
+    .take-mode:has(input:not(:checked)) b { color:#8d9ca9; }
     img { max-width:100%; height:auto; }
     #app-updates { font-size:12px; display:flex; align-items:center; gap:8px; margin-left:auto; margin-right:16px; }
     #app-updates[hidden] { display:none; }
@@ -247,7 +252,7 @@
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
         <div id="app-updates" hidden><span role="status" aria-live="polite"></span><button type="button" data-details>업데이트 안내</button></div>
-        <span class="ver">Editor Ver 1.6.004</span>
+        <span class="ver">Editor Ver 1.6.005</span>
     </header>
 
     <div class="editor-card">
@@ -361,6 +366,7 @@
 
         <div class="action-area">
             <div class="sync-info">● 단축키: [Space] 재생/정지 | [↑ ↓] 줄 이동 | [← →] 속도 조절</div>
+            <label class="take-mode" title="START 전에 선택 · 출력 중에는 변경할 수 없습니다."><input id="take-enabled" type="checkbox" role="switch" checked><span>Take 기록 <b id="take-mode-label">ON</b></span></label>
             <button class="open-btn" onclick="startPrompter()">START</button>
         </div>
     </div>
@@ -380,6 +386,23 @@ let childWindows = [];
 let closingPrompters = false;
 const playbackState = { playing: false, speed: 2 };
 const playbackClock = createPlaybackClock();
+const elapsedTimer = createElapsedTimer();
+let takeRecordingEnabled = true;
+let startingPrompters = false;
+function updateTakeModeControl() {
+    const input = document.getElementById('take-enabled');
+    input.checked = takeRecordingEnabled;
+    input.disabled = startingPrompters || childWindows.some(win=>!win.closed);
+    document.getElementById('take-mode-label').textContent = takeRecordingEnabled ? 'ON' : 'OFF';
+}
+function setTakeRecordingEnabled(enabled) {
+    if (startingPrompters || childWindows.some(win=>!win.closed)) { updateTakeModeControl(); return false; }
+    takeRecordingEnabled = enabled !== false;
+    elapsedTimer.reset();
+    updateTakeModeControl();
+    return true;
+}
+document.getElementById('take-enabled').addEventListener('change',event=>setTakeRecordingEnabled(event.target.checked));
 let autoTakeArmed = true;
 let latestTakePoint = null;
 const takeStorageKey = 'invide.take-records.v1';
@@ -388,12 +411,12 @@ let takeRecorder = createTakeRecorder({
     save: records => { localStorage.setItem(takeStorageKey, JSON.stringify(records)); window.projectFiles?.refreshStatus(); }
 });
 function publishTakeState() {
-    const state = takeRecorder.snapshot();
+    const state = takeRecordingEnabled ? {...takeRecorder.snapshot(),takeEnabled:true} : {...elapsedTimer.snapshot(),takeEnabled:false};
     childWindows.filter(win => !win.closed && win.name === 'VI_MONITOR_1').forEach(win => win.postMessage({cmd:'takeState', val:state}, '*'));
 }
 let takeSaveTick = 0;
 setInterval(() => {
-    if (++takeSaveTick % 4 === 0) { takeRecorder.persist(); window.projectFiles?.refreshStatus(); }
+    if (++takeSaveTick % 4 === 0) { if (takeRecordingEnabled) takeRecorder.persist(); window.projectFiles?.refreshStatus(); }
     publishTakeState();
 }, 250);
 function exportTakeRecords() {
@@ -412,8 +435,9 @@ let currentCaret = null;
 
 function updatePlaybackController() {
     const count = childWindows.filter(win => !win.closed).length;
-    if (!count) { playbackState.playing = false; takeRecorder.end('출력 종료'); }
-    takeRecorder.setPlayback(playbackState);
+    if (!count) { playbackState.playing = false; if (takeRecordingEnabled) takeRecorder.end('출력 종료'); elapsedTimer.stop(); }
+    if (takeRecordingEnabled) takeRecorder.setPlayback(playbackState);
+    updateTakeModeControl();
 
 }
 updatePlaybackController();
@@ -571,7 +595,8 @@ function loadScript(event) {
 function closePrompters() {
     playbackClock.transition(false, playbackState.speed);
     autoTakeArmed = true;
-    takeRecorder.end('출력 종료');
+    if (takeRecordingEnabled) takeRecorder.end('출력 종료');
+    elapsedTimer.stop();
     if (closingPrompters) return;
     closingPrompters = true;
     const windows = childWindows;
@@ -582,6 +607,10 @@ function closePrompters() {
 }
 
 async function startPrompter() {
+    if (startingPrompters) return;
+    startingPrompters = true;
+    updateTakeModeControl();
+    try {
     playbackClock.transition(false, playbackState.speed);
     playbackClock.seek(0);
     normalizeScriptFonts();
@@ -644,6 +673,7 @@ async function startPrompter() {
     }
 
     closePrompters();
+    elapsedTimer.reset();
     let isBlocked = false;
     enabled.forEach((mon, index) => {
         const target = screens[index];
@@ -662,7 +692,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.004</title>
+    <title>VI MONITOR ${mon.id} — 1.6.005</title>
     <style>
         img { max-width:100%; height:auto; }
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
@@ -756,6 +786,7 @@ async function startPrompter() {
         }
 
         let speed = ${playbackState.speed}; let playing = false; let pos = 0;
+        const takeEnabled = ${takeRecordingEnabled};
         const createPlaybackClock = ${createPlaybackClock.toString()};
         const motion = createPlaybackClock();
         const isPositionLeader = ${mon.id === config.find(item=>item.use)?.id};
@@ -914,7 +945,7 @@ async function startPrompter() {
             rows.forEach(row=>{const title=row.entries.map(entry=>entry.title).join(String.fromCharCode(10));if(row.entries[0].badge.title!==title)row.entries[0].badge.title=title;});
         }
         function captureTakePosition() {
-            if (${mon.id} !== 1 || !window.opener) return;
+            if (!takeEnabled || ${mon.id} !== 1 || !window.opener) return;
             const bounds = stage.getBoundingClientRect();
             const scale = bounds.width / 1920;
             const y = bounds.top + 540 * scale;
@@ -941,7 +972,7 @@ async function startPrompter() {
             window.opener.postMessage({cmd:'takePosition',val:point},'*');
             return point;
         }
-        if (${mon.id} === 1) setInterval(captureTakePosition,100);
+        if (takeEnabled && ${mon.id} === 1) setInterval(captureTakePosition,100);
         (${setupDirectorRoom.toString()})();
         let drag = null;
         function sendDragCommand(cmd, val) {
@@ -1014,7 +1045,7 @@ async function startPrompter() {
             }
             const timeline = document.getElementById('script-timeline');
             if (timeline) {
-                if (performance.now()-lastMarkerDraw>=50 || markerLayoutDirty) { positionDirectorMarkers(); lastMarkerDraw=performance.now(); }
+                if (takeEnabled && (performance.now()-lastMarkerDraw>=50 || markerLayoutDirty)) { positionDirectorMarkers(); lastMarkerDraw=performance.now(); }
                 const progress = Math.max(0,Math.min(1,(540-pos)/Math.max(1,el.offsetHeight)));
                 const track = timeline.querySelector('.timeline-track');
                 timeline.querySelector('.timeline-fill').style.height = (progress*100)+'%';
@@ -1129,6 +1160,7 @@ async function startPrompter() {
         alert("브라우저가 팝업을 차단했습니다. 이 사이트의 팝업을 허용한 뒤 START를 다시 누르세요.");
     }
     updatePlaybackController();
+    } finally { startingPrompters = false; updateTakeModeControl(); }
 }
 
 function requestPrompterFullscreen() {
@@ -1152,14 +1184,14 @@ function requestPrompterFullscreen() {
 
 function requestPlaybackCommand(cmd, val = null) {
     const director = childWindows.find(win=>!win.closed && win.name==='VI_MONITOR_1');
-    if (!playbackState.playing && director && !(cmd==='setPlaying' && val!==true)) {
+    if (takeRecordingEnabled && !playbackState.playing && director && !(cmd==='setPlaying' && val!==true)) {
         director.postMessage({cmd:'samplePlayback',val:{command:cmd,value:val}},'*');
     } else broadcastCommand(cmd,val);
 }
 function broadcastCommand(cmd, val = null, source = null) {
     if (cmd === 'dragPosition' && Number.isFinite(val?.pos)) playbackClock.seek(val.pos);
     if (cmd === 'spaceToggle') {
-        if (!playbackState.playing && autoTakeArmed && childWindows.some(win=>!win.closed)) {
+        if (takeRecordingEnabled && !playbackState.playing && autoTakeArmed && childWindows.some(win=>!win.closed)) {
             const input = document.getElementById('scriptInput');
             if (!takeRecorder.resumeSavedTake()) takeRecorder.start({html:input.innerHTML,text:input.textContent,anchor:currentCaret});
             takeRecorder.setScript(input.innerHTML,input.textContent);
@@ -1169,11 +1201,11 @@ function broadcastCommand(cmd, val = null, source = null) {
         }
         cmd = 'toggle';
     }
-    if (cmd === 'syncCaret') {
+    if (takeRecordingEnabled && cmd === 'syncCaret') {
         const input = document.getElementById('scriptInput');
         takeRecorder.setScript(input.innerHTML,input.textContent);
     }
-    if (['syncCaret', 'dragPosition', 'stepUp', 'stepDown'].includes(cmd)) takeRecorder.mark(cmd, cmd === 'syncCaret' ? {caret:val?.caret} : val);
+    if (takeRecordingEnabled && ['syncCaret', 'dragPosition', 'stepUp', 'stepDown'].includes(cmd)) takeRecorder.mark(cmd, cmd === 'syncCaret' ? {caret:val?.caret} : val);
     childWindows = childWindows.filter(win => !win.closed);
     if (['toggle', 'speedUp', 'speedDown', 'setPlaying'].includes(cmd)) {
         const previousSpeed = playbackState.speed;
@@ -1187,7 +1219,8 @@ function broadcastCommand(cmd, val = null, source = null) {
             if (playbackState.speed === 0) playbackState.playing = false;
             else if (previousSpeed === 0) playbackState.playing = childWindows.length > 0;
         }
-        takeRecorder.setPlayback(playbackState);
+        if (takeRecordingEnabled) takeRecorder.setPlayback(playbackState);
+        else if (playbackState.playing) elapsedTimer.start();
         cmd = 'playbackState';
         val = { ...playbackState };
         val.motion = playbackClock.transition(playbackState.playing, playbackState.speed);
@@ -1230,6 +1263,7 @@ window.addEventListener("message", (e) => {
         }
         if (['takeStart', 'takeEnd', 'takeExport', 'takeStateRequest', 'takePosition', 'takePrepare', 'takeConfirm', 'takeCancel', 'takeUndo', 'takeReset'].includes(e.data.cmd)) {
             if (e.source.name !== 'VI_MONITOR_1') return;
+            if (!takeRecordingEnabled) { if (e.data.cmd === 'takeStateRequest') publishTakeState(); return; }
             if (e.data.cmd === 'takeReset') {
                 broadcastCommand('setPlaying',false);
                 takeRecorder.resetSession();

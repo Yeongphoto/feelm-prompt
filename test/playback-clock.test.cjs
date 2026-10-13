@@ -1,5 +1,14 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {createPlaybackClock}=require('../public/playback-clock.js');
+const {createElapsedTimer}=require('../public/playback-clock.js');
+test('elapsed-only timer starts once, continues through pauses, freezes on close and resets',()=>{
+ let now=100;const timer=createElapsedTimer(()=>now);
+ assert.equal(timer.snapshot().durationMs,0);timer.start();now=1100;timer.start();
+ assert.equal(timer.snapshot().durationMs,1000);now=2100;
+ assert.equal(timer.snapshot().durationMs,2000);timer.stop();now=9100;
+ assert.equal(timer.snapshot().durationMs,2000);timer.reset();
+ assert.deepEqual(timer.snapshot(),{durationMs:0,recording:false});
+});
 test('outputs share elapsed-time position after dropped frames and delayed state delivery',()=>{
  let time=1000; const master=createPlaybackClock(()=>time),a=createPlaybackClock(()=>time),b=createPlaybackClock(()=>time);
  master.seek(540);const state=master.transition(true,2);a.update(state);

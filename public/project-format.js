@@ -11,6 +11,7 @@
         if (project.formatVersion !== VERSION) throw new Error('이 프로젝트 파일 버전은 지원하지 않습니다. 앱을 업데이트하세요.');
         if (!object(project.script) || typeof project.script.html !== 'string') fail();
         const s = project.settings;
+        if (object(s) && s.takeEnabled !== undefined && typeof s.takeEnabled !== 'boolean') fail();
         if (!object(s) || !['left', 'center', 'right'].includes(s.align)
             || !number(s.size, 50, 200) || !number(s.lineHeight, 0.4, 2)
             || !number(s.margin, 0, 40) || !number(s.speed, -1, 5)

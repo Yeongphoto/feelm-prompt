@@ -1,4 +1,8 @@
 const directorRoomStyles = `
+.room-take-off .room-reading, .room-take-off .room-current, .room-take-off #room-collapse, .room-take-off .room-details { display:none !important; }
+.room-take-off .room-summary { flex:1; }
+.playback-controller.room-take-off { width:600px; }
+.room-take-off .room-header { grid-template-columns:20px minmax(230px,1fr) 214px; }
 .playback-controller { position:fixed; right:24px; top:24px; width:340px; max-width:calc(100vw - 32px); max-height:calc(100vh - 32px); overflow:auto; z-index:102; box-sizing:border-box; background:#14171c; color:#edf1f5; border:1px solid #38414b; border-radius:14px; padding:14px; font-size:13px; cursor:default; box-shadow:0 12px 40px #0008; }
 .room-header { display:flex; justify-content:space-between; align-items:center; gap:12px; cursor:move; touch-action:none; }
 .room-title { font-size:14px; font-weight:700; }
@@ -108,7 +112,7 @@ const directorRoomMarkup = `
 <section id="control-room" class="playback-controller" aria-label="감독 컨트롤룸">
     <div class="room-header">
         <div class="room-grip" id="room-handle" title="컨트롤룸 이동" aria-label="컨트롤룸 이동"></div>
-        <div class="room-summary" aria-label="기록 및 채택 낭독 시간"><span>기록 <b id="room-summary-time">00:00:00</b></span><span class="room-reading" title="채택한 낭독 시간 · 재독 구간 교체 시 감산">(낭독 <b id="room-summary-ok">00:00:00</b>)</span></div>
+        <div class="room-summary" aria-label="기록 및 채택 낭독 시간"><span><span id="room-time-label">기록</span> <b id="room-summary-time">00:00:00</b></span><span class="room-reading" title="채택한 낭독 시간 · 재독 구간 교체 시 감산">(낭독 <b id="room-summary-ok">00:00:00</b>)</span></div>
     <div class="playback-main">
         <button id="playbackToggle" type="button" data-command="toggle" aria-label="재생" title="Space"><span class="control-icon icon-play" aria-hidden="true"></span></button>
         <button type="button" data-command="speedDown" aria-label="속도 낮추기" title="← 속도 낮추기"><span class="control-icon icon-minus" aria-hidden="true"></span></button>
@@ -157,6 +161,11 @@ const directorRoomMarkup = `
 function setupDirectorRoom() {
     const room = document.getElementById('control-room');
     if (!room) return;
+    room.classList.toggle('room-take-off',!takeEnabled);
+    if (!takeEnabled) {
+        room.querySelector('.room-summary').setAttribute('aria-label','경과 시간');
+        document.getElementById('room-time-label').textContent='경과';
+    }
     const handle = document.getElementById('room-handle');
     const collapse = document.getElementById('room-collapse');
     const details = document.getElementById('room-details');
@@ -261,6 +270,10 @@ function setupDirectorRoom() {
     let markerListKey = '';
     let logListKey = '';
     function renderTake(state) {
+        if (state.takeEnabled === false) {
+            document.getElementById('room-summary-time').textContent = format(state.durationMs);
+            return;
+        }
         const currentT = (state.markers || []).filter(m=>m.kind==='take'&&m.accepted!==false).at(-1);
         const currentE = (state.markers || []).filter(m=>m.kind==='edit').at(-1);
         document.getElementById('room-current-t').textContent = currentT?.id || (state.recording?'T1':'T0');

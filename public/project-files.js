@@ -48,6 +48,7 @@
             createdAt, savedAt: new Date().toISOString(),
             script: { html: input.innerHTML },
             settings: {
+                takeEnabled: takeRecordingEnabled,
                 align: currentAlign, size: Number(document.getElementById('globalSize').value),
                 lineHeight: Number(document.getElementById('globalHeight').value),
                 margin: Number(document.getElementById('globalMargin').value), speed: playbackState.speed,
@@ -132,6 +133,7 @@
         currentEditorRatio = project.view.editorRatio;
         latestTakePoint = null;
         const settings = project.settings;
+        setTakeRecordingEnabled(settings.takeEnabled !== false);
         document.getElementById('globalSize').value = settings.size;
         document.getElementById('globalHeight').value = settings.lineHeight;
         document.getElementById('globalMargin').value = settings.margin;
@@ -285,9 +287,9 @@
     document.addEventListener('input', () => { error = ''; refreshStatus(); });
     document.addEventListener('change', () => { error = ''; refreshStatus(); });
     addEventListener('beforeunload', event => {
-        takeRecorder.persist();
+        if (takeRecordingEnabled) takeRecorder.persist();
         if (isDirty()) { event.preventDefault(); event.returnValue = ''; }
-        else takeRecorder.end('편집기 종료');
+        else if (takeRecordingEnabled) takeRecorder.end('편집기 종료');
     });
     window.projectFiles = { buildProject, applyProject, saveProject, loadProject, newProject, isDirty, refreshStatus, sanitizeScript };
     refreshStatus();

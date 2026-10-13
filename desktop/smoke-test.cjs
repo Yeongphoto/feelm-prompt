@@ -448,6 +448,50 @@ async function run({ app, editor, prompts, screen, dialog, output }) {
         assert.equal(editor.isDestroyed(), false);
         report.escapeHandler = true;
         report.restart = true;
+        await waitFor(async()=>await editor.webContents.executeJavaScript("!document.getElementById('take-enabled').disabled"));
+        await editor.webContents.executeJavaScript(`(() => {
+            window.offRecordBefore=JSON.stringify(takeRecorder.exportData().takes);
+            window.offCalls=0;
+            window.originalRecorderMethods={};
+            for(const key of ['start','resumeSavedTake','observe','mark','setScript','setPlayback','persist','snapshot','end']) {
+                originalRecorderMethods[key]=takeRecorder[key];
+                takeRecorder[key]=(...args)=>{offCalls++;return originalRecorderMethods[key](...args);};
+            }
+            setTakeRecordingEnabled(false);startPrompter();
+        })()`);
+        await waitFor(()=>prompts.size===count && [...prompts.keys()].every(win=>win.promptReady));
+        const offDirector=[...prompts.keys()].find(win=>win.promptId===1);
+        for(const outputWindow of prompts.keys()) outputWindow.show();
+        assert.equal(await editor.webContents.executeJavaScript("document.getElementById('take-enabled').disabled && !setTakeRecordingEnabled(true) && !takeRecordingEnabled"),true);
+        await offDirector.webContents.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' '}))");
+        await waitFor(async()=>await offDirector.webContents.executeJavaScript('playing'));
+        await waitFor(async()=>await editor.webContents.executeJavaScript('elapsedTimer.snapshot().durationMs>1100'));
+        await offDirector.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
+        await waitFor(async()=>await offDirector.webContents.executeJavaScript('!playing'));
+        const offPaused=await editor.webContents.executeJavaScript('elapsedTimer.snapshot().durationMs');
+        await waitFor(async()=>await editor.webContents.executeJavaScript('elapsedTimer.snapshot().durationMs>'+ (offPaused+500)));
+        await waitFor(async()=>await offDirector.webContents.executeJavaScript("document.getElementById('room-summary-time').textContent!=='00:00:00'"));
+        assert.equal(await offDirector.webContents.executeJavaScript(`(()=>{
+            return document.getElementById('room-time-label').textContent==='경과'
+                && getComputedStyle(document.querySelector('.room-reading')).display==='none'
+                && getComputedStyle(document.getElementById('room-details')).display==='none'
+                && getComputedStyle(document.getElementById('room-collapse')).display==='none'
+                && !document.querySelector('.script-stamp') && !document.querySelector('.timeline-marker');
+        })()`),true);
+        assert.equal(await editor.webContents.executeJavaScript('offCalls'),0,'OFF must bypass recorder methods, not only hide their output');
+        fs.writeFileSync(output.replace(/\.json$/, '-take-off.png'),(await offDirector.webContents.capturePage()).toPNG());
+        await editor.webContents.executeJavaScript("window.offProject=projectFiles.buildProject();closePrompters()");
+        await waitFor(()=>prompts.size===0);
+        await waitFor(async()=>await editor.webContents.executeJavaScript("!document.getElementById('take-enabled').disabled"));
+        assert.equal(await editor.webContents.executeJavaScript("!document.getElementById('take-enabled').disabled && offProject.settings.takeEnabled===false && JSON.stringify(takeRecorder.exportData().takes)===offRecordBefore"),true);
+        await editor.webContents.executeJavaScript(`(() => {
+            Object.assign(takeRecorder,originalRecorderMethods);
+            setTakeRecordingEnabled(true);projectFiles.applyProject(offProject);
+        })()`);
+        assert.equal(await editor.webContents.executeJavaScript('takeRecordingEnabled'),false);
+        await editor.webContents.executeJavaScript('delete offProject.settings.takeEnabled;projectFiles.applyProject(offProject)');
+        assert.equal(await editor.webContents.executeJavaScript('takeRecordingEnabled'),true);
+        report.takeOffTimerPreservesRecordsAndProjectChoice = true;
         await require('./project-smoke.cjs').runProjectSmoke({editor,dialog,output,report});
         await require('./update-smoke.cjs').run({editor,output,report});
         report.ok = true;
