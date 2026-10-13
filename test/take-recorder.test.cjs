@@ -2,6 +2,24 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {createTakeRecorder,textFingerprint} = require('../public/take-recorder.js');
 
+test('reverse-to-forward opens a new T and deducts the reread without overwriting the old stamps',()=>{
+    let now=0;const r=createTakeRecorder({now:()=>now});const text='0123456789'.repeat(4);
+    const point=offset=>r.observe({offset,hash:textFingerprint(text)});
+    r.start({text});point(0);r.setPlayback({playing:true,speed:1});
+    now=1000;point(10);r.setPlayback({playing:true,speed:-1});
+    const first=JSON.parse(JSON.stringify(r.snapshot().markers[0]));
+    now=1500;point(5);r.setPlayback({playing:true,speed:1});
+    assert.deepEqual(r.snapshot().markers.map(m=>m.id),['T1','T2']);
+    assert.equal(r.snapshot().okMs,500);
+    assert.equal(r.snapshot().durationMs,1500);
+    assert.deepEqual(r.snapshot().markers[0].start,first.start);
+    assert.deepEqual(r.snapshot().markers[0].stop,first.stop);
+    now=1800;point(8);r.setPlayback({playing:false,speed:1});
+    assert.equal(r.snapshot().markers[1].stop.offset,8);
+    assert.equal(r.snapshot().markers[1].stops.length,1);
+    assert.equal(r.snapshot().okMs,800);
+});
+
 test('recording continues through pauses, zero speed and reverse; forward intervals accumulate', () => {
     let now = 0;
     const recorder = createTakeRecorder({now:() => now});

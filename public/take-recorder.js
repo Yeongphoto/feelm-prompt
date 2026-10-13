@@ -71,7 +71,7 @@ function createTakeRecorder(options = {}) {
         const durationMs = active ? elapsed() : (last?.durationMs || 0);
         const readingMs = (last?.readingMs || 0) + (active && segment ? Math.max(0, durationMs - segment.inMs) : 0);
         return {
-            recording:!!active, sessionId, number:last?.number || 0, durationMs, readingMs, storageError,
+            recording:!!active, resumable:!!savedTake, sessionId, number:last?.number || 0, durationMs, readingMs, storageError,
             okMs:(last?.segments || []).filter(s => s.accepted !== false).reduce((sum,s) => sum + Math.max(0,s.outMs-s.inMs),0) + (segment ? Math.max(0,durationMs-segment.inMs) : 0),
             pending, canUndo:!!(active && undo), notice, positionKnown:!!position,
             markers:last?.markers || [],
@@ -166,11 +166,14 @@ function createTakeRecorder(options = {}) {
     function setPlayback(next) {
         if (playback.playing === next.playing && playback.speed === next.speed) return;
         const stopping = playback.playing && playback.speed > 0 && (!next.playing || next.speed <= 0);
-        const resuming = !playback.playing && next.playing && next.speed > 0;
+        const resuming = (!playback.playing || playback.speed <= 0) && next.playing && next.speed > 0;
         if (stopping || resuming) editId = null;
         closeSegment('재생 상태 변경');
         if (active && stopping) stampStop();
         if (active && resuming) {
+            // Reverse-to-forward is a new reading pass too. Close the prior direction
+            // before applying the same reread rules used by a paused restart.
+            playback = {...playback,playing:false};
             const previousPass = active.markers.find(m=>m.id===passId);
             const previous = previousPass?.stop || previousPass?.start;
             const backward = !!(previous && position && previous.revision === position.revision && position.offset < previous.offset);

@@ -100,6 +100,13 @@ async function run({ app, editor, prompts, screen, dialog, output }) {
         assert.equal(await first.webContents.executeJavaScript("JSON.stringify(document.querySelector('.playback-main').getBoundingClientRect().toJSON())"),mainRow);
         await waitFor(async () => await first.webContents.executeJavaScript("document.getElementById('room-details').hidden"));
         // Real Chromium keyboard events must control playback even if a panel button is focused.
+        await first.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
+        await waitFor(async()=>await editor.webContents.executeJavaScript('playbackState.playing && takeRecorder.snapshot().recording'));
+        await waitFor(async()=>await first.webContents.executeJavaScript("!document.getElementById('room-end').disabled && document.getElementById('room-compact-state').textContent==='기록 중'"));
+        await first.webContents.executeJavaScript("document.getElementById('room-end').click()");
+        await waitFor(async()=>await editor.webContents.executeJavaScript('!playbackState.playing && !takeRecorder.snapshot().recording'));
+        await waitFor(async()=>await first.webContents.executeJavaScript("!playing && document.getElementById('room-compact-state').textContent==='종료'"));
+        report.playButtonStartsRecordAndFinishStopsPlayback=true;
         await first.webContents.executeJavaScript("document.getElementById('room-collapse').focus()");
         first.webContents.debugger.attach('1.3');
         try {
@@ -478,6 +485,42 @@ async function run({ app, editor, prompts, screen, dialog, output }) {
         await waitFor(()=>prompts.size===0);
         await waitFor(async()=>await editor.webContents.executeJavaScript("!document.getElementById('take-enabled').disabled"));
         report.takeOnEditingPreservesElapsedUntilOutputClose=true;
+        await editor.webContents.executeJavaScript('startPrompter()');
+        await waitFor(()=>prompts.size===count && [...prompts.keys()].every(win=>win.promptReady));
+        const queueDirector=[...prompts.keys()].find(win=>win.promptId===1);queueDirector.show();
+        const coveredSample=await queueDirector.webContents.executeJavaScript(`(async() => {
+            await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+            const room=document.getElementById('control-room');
+            room.style.left='8px';room.style.top='450px';
+            alignCaret({path:[0,0],offset:50});
+            const point=captureTakePosition();
+            const result={point,pointerEvents:room.style.pointerEvents,hit:document.elementFromPoint(600,540)?.outerHTML.slice(0,150),pos};
+            room.style.top='8px';
+            return result;
+        })()`);
+        assert.ok(coveredSample.point,'Panel-covered sample: '+JSON.stringify(coveredSample));
+        assert.equal(coveredSample.pointerEvents,'');
+        await editor.webContents.executeJavaScript("playbackState.speed=0.5;broadcastCommand('setPlaying',false)");
+        await editor.webContents.executeJavaScript("for(let i=0;i<202;i++) requestPlaybackCommand(i%2?'spaceToggle':'toggle')");
+        await waitFor(async()=>await editor.webContents.executeJavaScript('!playbackSample && playbackRequests.length===0'));
+        assert.equal(await editor.webContents.executeJavaScript('playbackState.playing'),false);
+        assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().recording'),true);
+        const rapidMarkers=await editor.webContents.executeJavaScript('takeRecorder.snapshot().markers.filter(m=>m.kind==="take")');
+        assert.equal(rapidMarkers.length,101);
+        assert.ok(rapidMarkers.every(m=>m.start && m.stop),'Missing rapid endpoints: '+JSON.stringify(rapidMarkers.filter(m=>!m.start||!m.stop).slice(0,3)));
+        // Cancel a deliberately outstanding sample; its late acknowledgement cannot restart playback.
+        const canceledId=await editor.webContents.executeJavaScript("requestPlaybackCommand('toggle');playbackSample.id");
+        await queueDirector.webContents.executeJavaScript("window.opener.postMessage({cmd:'takeEnd'},'*')");
+        await waitFor(async()=>await editor.webContents.executeJavaScript('!takeRecorder.snapshot().recording'));
+        await queueDirector.webContents.executeJavaScript("window.opener.postMessage({cmd:'sampledPlayback',val:{requestId:"+canceledId+"}},'*')");
+        await editor.webContents.executeJavaScript('new Promise(resolve=>setTimeout(resolve,100))');
+        assert.equal(await editor.webContents.executeJavaScript('playbackState.playing || takeRecorder.snapshot().recording'),false);
+        await waitFor(async()=>await queueDirector.webContents.executeJavaScript("document.getElementById('room-compact-state').textContent==='종료'"));
+        fs.writeFileSync(output.replace(/\.json$/, '-take-reviewed.png'),(await queueDirector.webContents.capturePage()).toPNG());
+        await editor.webContents.executeJavaScript('closePrompters()');
+        await waitFor(()=>prompts.size===0);
+        await waitFor(async()=>await editor.webContents.executeJavaScript("!document.getElementById('take-enabled').disabled"));
+        report.rapidMixedPlaybackCommandsAndLateReplyAfterFinish=true;
         await editor.webContents.executeJavaScript(`(() => {
             window.offRecordBefore=JSON.stringify(takeRecorder.exportData().takes);
             window.offCalls=0;

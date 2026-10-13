@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" href="app-updates.css">
-<title>INVIDE TELEPROMPT 1.6.006</title>
+<title>INVIDE TELEPROMPT 1.6.007</title>
 <style>
     .take-mode { display:inline-flex; align-items:center; gap:9px; margin-left:auto; margin-right:18px; color:#b9c5d0; font-size:13px; cursor:pointer; white-space:nowrap; }
     .take-mode input { accent-color:#00cddd; width:17px; height:17px; margin:0; cursor:pointer; }
@@ -252,7 +252,7 @@
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
         <div id="app-updates" hidden><span role="status" aria-live="polite"></span><button type="button" data-details>업데이트 안내</button></div>
-        <span class="ver">Editor Ver 1.6.006</span>
+        <span class="ver">Editor Ver 1.6.007</span>
     </header>
 
     <div class="editor-card">
@@ -404,6 +404,10 @@ function setTakeRecordingEnabled(enabled) {
 }
 document.getElementById('take-enabled').addEventListener('change',event=>setTakeRecordingEnabled(event.target.checked));
 let autoTakeArmed = true;
+let playbackRequests = [];
+let playbackSample = null;
+let playbackRequestId = 0;
+function cancelPlaybackRequests() { playbackRequests = []; playbackSample = null; }
 let latestTakePoint = null;
 const takeStorageKey = 'invide.take-records.v1';
 let takeRecorder = createTakeRecorder({
@@ -593,6 +597,7 @@ function loadScript(event) {
 }
 
 function closePrompters() {
+    cancelPlaybackRequests();
     playbackClock.transition(false, playbackState.speed);
     autoTakeArmed = true;
     if (takeRecordingEnabled) takeRecorder.end('출력 종료');
@@ -692,7 +697,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.006</title>
+    <title>VI MONITOR ${mon.id} — 1.6.007</title>
     <style>
         img { max-width:100%; height:auto; }
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
@@ -946,6 +951,12 @@ async function startPrompter() {
         }
         function captureTakePosition() {
             if (!takeEnabled || ${mon.id} !== 1 || !window.opener) return;
+            // Hit-test the script even when the floating panel covers the guide.
+            // Pointer hit-testing changes synchronously; layout and visible content stay put.
+            const room = document.getElementById('control-room');
+            const previousPointerEvents = room?.style.pointerEvents;
+            if (room) room.style.pointerEvents = 'none';
+            try {
             const bounds = stage.getBoundingClientRect();
             const scale = bounds.width / 1920;
             const y = bounds.top + 540 * scale;
@@ -971,6 +982,7 @@ async function startPrompter() {
             }
             window.opener.postMessage({cmd:'takePosition',val:point},'*');
             return point;
+            } finally { if (room) room.style.pointerEvents = previousPointerEvents; }
         }
         if (takeEnabled && ${mon.id} === 1) setInterval(captureTakePosition,100);
         (${setupDirectorRoom.toString()})();
@@ -1183,24 +1195,32 @@ function requestPrompterFullscreen() {
 }
 
 function requestPlaybackCommand(cmd, val = null) {
-    const director = childWindows.find(win=>!win.closed && win.name==='VI_MONITOR_1');
-    if (takeRecordingEnabled && !playbackState.playing && director && !(cmd==='setPlaying' && val!==true)) {
-        director.postMessage({cmd:'samplePlayback',val:{command:cmd,value:val}},'*');
-    } else broadcastCommand(cmd,val);
+    playbackRequests.push({command:cmd,value:val});
+    drainPlaybackRequests();
+}
+function drainPlaybackRequests() {
+    if (playbackSample) return;
+    while (playbackRequests.length) {
+        const request = playbackRequests.shift();
+        const director = childWindows.find(win=>!win.closed && win.name==='VI_MONITOR_1');
+        if (takeRecordingEnabled && !playbackState.playing && director && !(request.command==='setPlaying' && request.value!==true)) {
+            playbackSample = {...request,id:++playbackRequestId,director};
+            director.postMessage({cmd:'samplePlayback',val:{requestId:playbackSample.id}},'*');
+            return;
+        }
+        broadcastCommand(request.command,request.value);
+    }
+}
+function beginTakeRecording() {
+    const input = document.getElementById('scriptInput');
+    if (!takeRecorder.resumeSavedTake()) takeRecorder.start({html:input.innerHTML,text:input.textContent,anchor:currentCaret});
+    takeRecorder.setScript(input.innerHTML,input.textContent);
+    takeRecorder.observe(latestTakePoint);
+    autoTakeArmed = false;
 }
 function broadcastCommand(cmd, val = null, source = null) {
     if (cmd === 'dragPosition' && Number.isFinite(val?.pos)) playbackClock.seek(val.pos);
-    if (cmd === 'spaceToggle') {
-        if (takeRecordingEnabled && !playbackState.playing && autoTakeArmed && childWindows.some(win=>!win.closed)) {
-            const input = document.getElementById('scriptInput');
-            if (!takeRecorder.resumeSavedTake()) takeRecorder.start({html:input.innerHTML,text:input.textContent,anchor:currentCaret});
-            takeRecorder.setScript(input.innerHTML,input.textContent);
-            takeRecorder.observe(latestTakePoint);
-            autoTakeArmed = false;
-            publishTakeState();
-        }
-        cmd = 'toggle';
-    }
+    if (cmd === 'spaceToggle') cmd = 'toggle';
     if (takeRecordingEnabled && cmd === 'syncCaret') {
         const input = document.getElementById('scriptInput');
         takeRecorder.setScript(input.innerHTML,input.textContent);
@@ -1219,6 +1239,7 @@ function broadcastCommand(cmd, val = null, source = null) {
             if (playbackState.speed === 0) playbackState.playing = false;
             else if (previousSpeed === 0) playbackState.playing = childWindows.length > 0;
         }
+        if (takeRecordingEnabled && playbackState.playing && autoTakeArmed) beginTakeRecording();
         if (takeRecordingEnabled) takeRecorder.setPlayback(playbackState);
         else if (playbackState.playing) elapsedTimer.start();
         cmd = 'playbackState';
@@ -1255,9 +1276,11 @@ document.addEventListener("keydown", (e) => {
 window.addEventListener("message", (e) => {
     if (childWindows.includes(e.source) && e.data && e.data.cmd) {
         if (e.data.cmd === 'sampledPlayback') {
-            const request = e.data.val;
-            if (e.source.name==='VI_MONITOR_1' && ['spaceToggle','toggle','speedUp','speedDown','setPlaying'].includes(request?.command)) {
+            const request = playbackSample;
+            if (request && e.source === request.director && e.data.val?.requestId === request.id) {
+                playbackSample = null;
                 broadcastCommand(request.command,request.value);
+                drainPlaybackRequests();
             }
             return;
         }
@@ -1265,23 +1288,26 @@ window.addEventListener("message", (e) => {
             if (e.source.name !== 'VI_MONITOR_1') return;
             if (!takeRecordingEnabled) { if (e.data.cmd === 'takeStateRequest') publishTakeState(); return; }
             if (e.data.cmd === 'takeReset') {
+                cancelPlaybackRequests();
                 broadcastCommand('setPlaying',false);
                 takeRecorder.resetSession();
                 autoTakeArmed = true;
             }
             if (e.data.cmd === 'takeStart') {
-                const input = document.getElementById('scriptInput');
-                if (!takeRecorder.resumeSavedTake()) takeRecorder.start({html:input.innerHTML,text:input.textContent,anchor:currentCaret});
-                takeRecorder.setScript(input.innerHTML,input.textContent);
-                takeRecorder.observe(latestTakePoint);
+                beginTakeRecording();
             }
             if (e.data.cmd === 'takePosition') { latestTakePoint=e.data.val; takeRecorder.observe(e.data.val); return; }
-            if (['takePrepare','takeConfirm','takeUndo'].includes(e.data.cmd)) broadcastCommand('setPlaying',false);
+            if (['takePrepare','takeConfirm','takeUndo'].includes(e.data.cmd)) { cancelPlaybackRequests(); broadcastCommand('setPlaying',false); }
             if (e.data.cmd === 'takePrepare') takeRecorder.prepareReread();
             if (e.data.cmd === 'takeConfirm') takeRecorder.confirmReread();
             if (e.data.cmd === 'takeCancel') takeRecorder.cancelReread();
             if (e.data.cmd === 'takeUndo') takeRecorder.undoReread();
-            if (e.data.cmd === 'takeEnd') takeRecorder.end();
+            if (e.data.cmd === 'takeEnd') {
+                cancelPlaybackRequests();
+                broadcastCommand('setPlaying',false);
+                takeRecorder.end();
+                autoTakeArmed = true;
+            }
             if (e.data.cmd === 'takeExport') exportTakeRecords();
             publishTakeState();
             return;
