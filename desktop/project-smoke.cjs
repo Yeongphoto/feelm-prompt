@@ -14,6 +14,26 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
     dialog.showMessageBox = async () => ({ response: 1 });
     let web;
     try {
+        const txtResult = await editor.webContents.executeJavaScript(`(async () => {
+            const input=document.getElementById('scriptInput'), old=input.innerHTML;
+            const originalConfirm=window.confirm; window.confirm=()=>true;
+            try {
+                const text='한글 대본 <script>실행 금지</script>\\r\\n둘째 줄\\r\\n\\r\\n끝';
+                const target={files:[new File(['\\ufeff'+text],'대본.txt')],value:'선택됨'};
+                const loaded=await loadTextScript({target});
+                const blob=textScriptBlob(),bytes=new Uint8Array(await blob.arrayBuffer());
+                const exported=await blob.text();
+                window.confirm=()=>false;
+                const before=input.innerHTML;
+                const cancelled=await loadTextScript({target:{files:[new File(['교체'],'취소.txt')],value:'x'}});
+                return {loaded,reset:target.value==='',safe:!input.querySelector('script'),
+                    lines:input.children.length===4,bom:bytes[0]===239&&bytes[1]===187&&bytes[2]===191,
+                    text:exported.includes('한글 대본 <script>실행 금지</script>\\r\\n둘째 줄'),
+                    cancelled:!cancelled&&input.innerHTML===before};
+            } finally {window.confirm=originalConfirm;input.innerHTML=old;}
+        })()`);
+        assert.ok(Object.values(txtResult).every(Boolean),JSON.stringify(txtResult));
+        report.txtImportExportAndCancel=true;
         const layout=await editor.webContents.executeJavaScript(`(() => {
             const bar=document.querySelector('.project-bar'),toolbar=document.querySelector('.toolbar');
             const centers=[...toolbar.querySelectorAll('.tool-group')].map(el=>{const r=el.getBoundingClientRect();return r.top+r.height/2;});

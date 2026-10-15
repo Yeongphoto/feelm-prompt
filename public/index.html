@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" href="app-updates.css">
-<title>INVIDE TELEPROMPT 1.6.007</title>
+<title>INVIDE TELEPROMPT 1.6.008</title>
 <style>
     .take-mode { display:inline-flex; align-items:center; gap:9px; margin-left:auto; margin-right:18px; color:#b9c5d0; font-size:13px; cursor:pointer; white-space:nowrap; }
     .take-mode input { accent-color:#00cddd; width:17px; height:17px; margin:0; cursor:pointer; }
@@ -252,7 +252,7 @@
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
         <div id="app-updates" hidden><span role="status" aria-live="polite"></span><button type="button" data-details>업데이트 안내</button></div>
-        <span class="ver">Editor Ver 1.6.007</span>
+        <span class="ver">Editor Ver 1.6.008</span>
     </header>
 
     <div class="editor-card">
@@ -269,6 +269,9 @@
                 <button class="tool-btn" onclick="saveScript()" title="대본만 HTML로 내보내기">HTML 내보내기</button>
                 <input type="file" id="fileInput" accept=".html" style="display:none;" onchange="loadScript(event)">
                 <button class="tool-btn" onclick="document.getElementById('fileInput').click()" title="기존 HTML 대본 가져오기">HTML 가져오기</button>
+                <button class="tool-btn" onclick="saveTextScript()" title="텍스트만 저장합니다. 이미지·서식·테이크 기록은 포함되지 않습니다.">TXT 내보내기</button>
+                <input type="file" id="textFileInput" accept=".txt,text/plain" style="display:none;" onchange="loadTextScript(event)">
+                <button class="tool-btn" onclick="document.getElementById('textFileInput').click()" title="TXT 파일로 현재 대본을 교체합니다. 테이크 기록은 유지됩니다.">TXT 불러오기</button>
             </div>
             <div class="project-info"><span id="project-name">제목 없음.prt</span><span id="project-status" role="status" aria-live="polite">저장 전</span><span id="image-status" role="status" aria-live="polite"></span></div>
         </div>
@@ -578,6 +581,52 @@ async function saveScript() {
     URL.revokeObjectURL(a.href);
 }
 
+function textScriptBlob() {
+    const text = document.getElementById('scriptInput').innerText.replace(/\r\n?/g, '\n');
+    return new Blob(['\ufeff', text.replace(/\n/g, '\r\n')], {type:'text/plain;charset=utf-8'});
+}
+
+function saveTextScript() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(textScriptBlob());
+    a.download = `VI_Prompter_Script_${new Date().toISOString().slice(0,10)}.txt`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function loadTextScript(event) {
+    const file = event.target.files[0];
+    if (!file) return false;
+    try {
+        if (file.size > 50 * 1024 * 1024) throw new Error('TXT 파일은 50MB 이하로 불러올 수 있습니다.');
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let encoding = 'utf-8';
+        if (bytes[0] === 0xff && bytes[1] === 0xfe) encoding = 'utf-16le';
+        else if (bytes[0] === 0xfe && bytes[1] === 0xff) encoding = 'utf-16be';
+        let text;
+        try { text = new TextDecoder(encoding, {fatal:true}).decode(bytes); }
+        catch (cause) {
+            if (encoding !== 'utf-8') throw cause;
+            text = new TextDecoder('euc-kr', {fatal:true}).decode(bytes);
+        }
+        const input = document.getElementById('scriptInput');
+        if (input.textContent.trim() && !confirm('TXT 파일로 현재 대본을 교체할까요?\n기존 대본이 필요하면 먼저 프로젝트를 저장하세요. 테이크 기록은 유지됩니다.')) return false;
+        window.scriptImages.cancel();
+        const lines = text.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').split('\n');
+        input.replaceChildren(...lines.map(line => {
+            const row = document.createElement('div');
+            if (line) row.textContent = line; else row.appendChild(document.createElement('br'));
+            return row;
+        }));
+        normalizeScriptFonts(); savedSelection = null; currentCaret = null;
+        input.dispatchEvent(new Event('input', {bubbles:true}));
+        broadcastCommand('syncCaret', {caret:null, html:input.innerHTML});
+        window.projectFiles.refreshStatus();
+        return true;
+    } catch (cause) { alert('TXT 불러오기 실패: ' + cause.message); return false; }
+    finally { event.target.value = ''; }
+}
+
 function loadScript(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -697,7 +746,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.007</title>
+    <title>VI MONITOR ${mon.id} — 1.6.008</title>
     <style>
         img { max-width:100%; height:auto; }
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
