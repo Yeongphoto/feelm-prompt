@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" href="app-updates.css">
-<title>INVIDE TELEPROMPT 1.6.008</title>
+<title>INVIDE TELEPROMPT 1.6.009</title>
 <style>
     .take-mode { display:inline-flex; align-items:center; gap:9px; margin-left:auto; margin-right:18px; color:#b9c5d0; font-size:13px; cursor:pointer; white-space:nowrap; }
     .take-mode input { accent-color:#00cddd; width:17px; height:17px; margin:0; cursor:pointer; }
@@ -252,7 +252,7 @@
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
         <div id="app-updates" hidden><span role="status" aria-live="polite"></span><button type="button" data-details>업데이트 안내</button></div>
-        <span class="ver">Editor Ver 1.6.008</span>
+        <span class="ver">Editor Ver 1.6.009</span>
     </header>
 
     <div class="editor-card">
@@ -415,15 +415,17 @@ let latestTakePoint = null;
 const takeStorageKey = 'invide.take-records.v1';
 let takeRecorder = createTakeRecorder({
     load: () => { try { return JSON.parse(localStorage.getItem(takeStorageKey) || '[]'); } catch (_) { return []; } },
-    save: records => { localStorage.setItem(takeStorageKey, JSON.stringify(records)); window.projectFiles?.refreshStatus(); }
+    save: records => { localStorage.setItem(takeStorageKey, JSON.stringify(records)); }
 });
 function publishTakeState() {
+    const directors = childWindows.filter(win => !win.closed && win.name === 'VI_MONITOR_1');
+    if (!directors.length) return;
     const state = takeRecordingEnabled ? {...takeRecorder.snapshot(),takeEnabled:true} : {...elapsedTimer.snapshot(),takeEnabled:false};
-    childWindows.filter(win => !win.closed && win.name === 'VI_MONITOR_1').forEach(win => win.postMessage({cmd:'takeState', val:state}, '*'));
+    directors.forEach(win => win.postMessage({cmd:'takeState', val:state}, '*'));
 }
 let takeSaveTick = 0;
 setInterval(() => {
-    if (++takeSaveTick % 4 === 0) { if (takeRecordingEnabled) takeRecorder.persist(); window.projectFiles?.refreshStatus(); }
+    if (++takeSaveTick % 4 === 0) { if (takeRecordingEnabled && takeRecorder.isRecording()) takeRecorder.persist(); window.projectFiles?.refreshStatus(); }
     publishTakeState();
 }, 250);
 function exportTakeRecords() {
@@ -746,7 +748,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.008</title>
+    <title>VI MONITOR ${mon.id} — 1.6.009</title>
     <style>
         img { max-width:100%; height:auto; }
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
@@ -929,9 +931,11 @@ async function startPrompter() {
             return null;
         }
         function renderDirectorMarkers(markers,hash) {
-            if (hash && hash!==textFingerprint(el.textContent)) markers=[];
+            if (hash && hash!==scriptTextIndex().hash) markers=[];
             const stamps = document.getElementById('script-stamps');
-            if (!stamps || JSON.stringify(markers)===JSON.stringify(directorMarkers)) return;
+            const nextMarkerKey = JSON.stringify(markers);
+            if (!stamps || nextMarkerKey===directorMarkerKey) return;
+            directorMarkerKey = nextMarkerKey;
             directorMarkers = JSON.parse(JSON.stringify(markers));
             markerLayoutDirty = true;
             stamps.replaceChildren();
@@ -964,7 +968,11 @@ async function startPrompter() {
                 });
             });
         }
+        let directorMarkerKey = '';
+        let lastMarkerPosition = null;
         function positionDirectorMarkers() {
+            if (!markerLayoutDirty && lastMarkerPosition === pos) return;
+            lastMarkerPosition = pos;
             const bounds = stage.getBoundingClientRect();
             const scale = bounds.width/1920;
             const direction = ${mon.my ? -1 : 1};
@@ -998,6 +1006,19 @@ async function startPrompter() {
             });
             rows.forEach(row=>{const title=row.entries.map(entry=>entry.title).join(String.fromCharCode(10));if(row.entries[0].badge.title!==title)row.entries[0].badge.title=title;});
         }
+        let textIndex = null;
+        const textChanges = new MutationObserver(() => { textIndex=null; markerLayoutDirty=true; });
+        textChanges.observe(el,{subtree:true,childList:true,characterData:true});
+        function scriptTextIndex() {
+            if (textChanges.takeRecords().length) {textIndex=null;markerLayoutDirty=true;}
+            if (!textIndex) {
+                const offsets=new WeakMap(),walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+                let total=0,node;
+                while ((node=walker.nextNode())) {offsets.set(node,total);total+=node.length;}
+                textIndex={offsets,hash:textFingerprint(el.textContent)};
+            }
+            return textIndex;
+        }
         function captureTakePosition() {
             if (!takeEnabled || ${mon.id} !== 1 || !window.opener) return;
             // Hit-test the script even when the floating panel covers the guide.
@@ -1023,10 +1044,9 @@ async function startPrompter() {
                 const rect = glyph.getBoundingClientRect();
                 const lineHeight = parseFloat(getComputedStyle(el).lineHeight)*scale;
                 if (Math.abs(y-(rect.top+rect.bottom)/2) > lineHeight/2+4*scale) continue;
-                let offset = range.startOffset;
-                const walker = document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
-                while (walker.nextNode() && walker.currentNode !== node) offset += walker.currentNode.length;
-                point = {offset,hash:textFingerprint(el.textContent),lineOffset:(y-(rect.top+rect.bottom)/2)/scale};
+                const cachedIndex = scriptTextIndex();
+                const offset = range.startOffset + (cachedIndex.offsets.get(node) || 0);
+                point = {offset,hash:cachedIndex.hash,lineOffset:(y-(rect.top+rect.bottom)/2)/scale};
                 break;
             }
             window.opener.postMessage({cmd:'takePosition',val:point},'*');
@@ -1098,21 +1118,27 @@ async function startPrompter() {
             }
         }
 
+        const timeline = document.getElementById('script-timeline');
+        const timelineTrack = timeline?.querySelector('.timeline-track');
+        const timelineFill = timeline?.querySelector('.timeline-fill');
+        const timelineThumb = timeline?.querySelector('.timeline-thumb');
+        let lastTimelineDraw = 0;
         function loop() {
             if (playing && !drag) {
                 pos = motion.position();
                 el.style.top = pos + "px";
                 syncToMain();
             }
-            const timeline = document.getElementById('script-timeline');
             if (timeline) {
                 if (takeEnabled && (performance.now()-lastMarkerDraw>=50 || markerLayoutDirty)) { positionDirectorMarkers(); lastMarkerDraw=performance.now(); }
+                if (performance.now()-lastTimelineDraw>=50) {
+                lastTimelineDraw=performance.now();
                 const progress = Math.max(0,Math.min(1,(540-pos)/Math.max(1,el.offsetHeight)));
-                const track = timeline.querySelector('.timeline-track');
-                timeline.querySelector('.timeline-fill').style.height = (progress*100)+'%';
-                timeline.querySelector('.timeline-thumb').style.top = (progress*Math.max(0,track.clientHeight-20))+'px';
+                timelineFill.style.height = (progress*100)+'%';
+                timelineThumb.style.top = (progress*Math.max(0,timelineTrack.clientHeight-20))+'px';
                 timeline.setAttribute('aria-valuenow',String(Math.round(progress*100)));
                 timeline.setAttribute('aria-valuetext',Math.round(progress*100)+'% · 대본 위치');
+                }
             }
             requestAnimationFrame(loop);
         }
@@ -1200,8 +1226,15 @@ async function startPrompter() {
             else if (e.key === "ArrowDown") { e.preventDefault(); cmd = 'stepUp'; }
 
             if (cmd && window.opener) {
-                if (cmd === 'spaceToggle') captureTakePosition();
-                window.opener.postMessage({ cmd: cmd }, "*");
+                const at = performance.timeOrigin + performance.now();
+                if (cmd === 'spaceToggle' && playing) {
+                    pos = motion.position(at);
+                    motion.update({...motion.snapshot(), pos, at, playing:false});
+                    playing = false;
+                    el.style.top = pos + 'px';
+                    renderPlaybackController();
+                }
+                window.opener.postMessage({ cmd: cmd, at }, "*");
             }
         });
         if (isDesktopPrompt) {
@@ -1243,8 +1276,8 @@ function requestPrompterFullscreen() {
     return Promise.allSettled(requests);
 }
 
-function requestPlaybackCommand(cmd, val = null) {
-    playbackRequests.push({command:cmd,value:val});
+function requestPlaybackCommand(cmd, val = null, at = performance.timeOrigin + performance.now()) {
+    playbackRequests.push({command:cmd,value:val,at});
     drainPlaybackRequests();
 }
 function drainPlaybackRequests() {
@@ -1257,7 +1290,7 @@ function drainPlaybackRequests() {
             director.postMessage({cmd:'samplePlayback',val:{requestId:playbackSample.id}},'*');
             return;
         }
-        broadcastCommand(request.command,request.value);
+        broadcastCommand(request.command,request.value,null,request.at);
     }
 }
 function beginTakeRecording() {
@@ -1267,7 +1300,7 @@ function beginTakeRecording() {
     takeRecorder.observe(latestTakePoint);
     autoTakeArmed = false;
 }
-function broadcastCommand(cmd, val = null, source = null) {
+function broadcastCommand(cmd, val = null, source = null, requestedAt = undefined) {
     if (cmd === 'dragPosition' && Number.isFinite(val?.pos)) playbackClock.seek(val.pos);
     if (cmd === 'spaceToggle') cmd = 'toggle';
     if (takeRecordingEnabled && cmd === 'syncCaret') {
@@ -1288,12 +1321,13 @@ function broadcastCommand(cmd, val = null, source = null) {
             if (playbackState.speed === 0) playbackState.playing = false;
             else if (previousSpeed === 0) playbackState.playing = childWindows.length > 0;
         }
+        const motionState = playbackClock.transition(playbackState.playing, playbackState.speed, requestedAt);
         if (takeRecordingEnabled && playbackState.playing && autoTakeArmed) beginTakeRecording();
         if (takeRecordingEnabled) takeRecorder.setPlayback(playbackState);
         else if (playbackState.playing) elapsedTimer.start();
         cmd = 'playbackState';
         val = { ...playbackState };
-        val.motion = playbackClock.transition(playbackState.playing, playbackState.speed);
+        val.motion = motionState;
         updatePlaybackController();
     }
     childWindows.forEach(win => {
@@ -1328,7 +1362,7 @@ window.addEventListener("message", (e) => {
             const request = playbackSample;
             if (request && e.source === request.director && e.data.val?.requestId === request.id) {
                 playbackSample = null;
-                broadcastCommand(request.command,request.value);
+                broadcastCommand(request.command,request.value,null,request.at);
                 drainPlaybackRequests();
             }
             return;
@@ -1378,7 +1412,7 @@ window.addEventListener("message", (e) => {
                 currentEditorRatio = e.data.ratio; 
             }
         } else {
-            if (['spaceToggle','toggle','speedUp','speedDown','setPlaying'].includes(e.data.cmd)) requestPlaybackCommand(e.data.cmd,e.data.val);
+            if (['spaceToggle','toggle','speedUp','speedDown','setPlaying'].includes(e.data.cmd)) requestPlaybackCommand(e.data.cmd,e.data.val,e.data.at);
             else broadcastCommand(e.data.cmd, e.data.val, e.source);
         }
     }

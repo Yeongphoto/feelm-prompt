@@ -279,6 +279,7 @@ function setupDirectorRoom() {
     const stampTime = point => point ? format(point.atMs)+'.'+String(Math.round(point.atMs)%1000).padStart(3,'0') : '—';
     let markerListKey = '';
     let logListKey = '';
+    let roomLayoutKey = '';
     function renderTake(state) {
         if (state.takeEnabled === false) {
             document.getElementById('room-summary-time').textContent = format(state.durationMs);
@@ -341,7 +342,8 @@ function setupDirectorRoom() {
                 row.append(label,times,status);logs.append(row);
             });
         }
-        fitRoom();
+        const nextLayoutKey = markerListKey + logListKey + document.getElementById('room-demo-note').textContent;
+        if (nextLayoutKey !== roomLayoutKey) {roomLayoutKey=nextLayoutKey;fitRoom();}
     }
     document.getElementById('room-start').addEventListener('click', () => send('takeStart'));
     document.getElementById('room-end').addEventListener('click', () => send('takeEnd'));

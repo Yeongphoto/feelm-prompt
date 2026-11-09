@@ -5,8 +5,10 @@ function createPlaybackClock(clock = () => performance.timeOrigin + performance.
         if (next.serial !== undefined && next.serial < anchor.serial) return false;
         anchor = { ...anchor, ...next }; return true;
     }
-    function transition(playing, speed) {
-        const at = clock(); anchor = {pos:position(at),at,playing,speed,serial:anchor.serial+1}; return {...anchor};
+    function transition(playing, speed, requestedAt) {
+        const now = clock();
+        const at = !playing && Number.isFinite(requestedAt) ? Math.max(anchor.at, Math.min(now, requestedAt)) : now;
+        anchor = {pos:position(at),at,playing,speed,serial:anchor.serial+1}; return {...anchor};
     }
     function seek(pos, increment = true) { anchor = {...anchor,pos,at:clock(),serial:anchor.serial+(increment?1:0)}; return {...anchor}; }
     return {position,update,transition,seek,snapshot:()=>({...anchor})};

@@ -1,6 +1,17 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {createPlaybackClock}=require('../public/playback-clock.js');
 const {createElapsedTimer}=require('../public/playback-clock.js');
+test('delayed Space stop uses key time and resume excludes paused delivery delay',()=>{
+ let now=1000; const master=createPlaybackClock(()=>now),output=createPlaybackClock(()=>now);
+ master.seek(540);output.update(master.transition(true,2));
+ now=1500;const keyAt=now,expected=output.position();
+ now=2300;output.update(master.transition(false,2,keyAt));
+ assert.equal(output.position(),expected);assert.equal(master.position(),510);
+ now=5300;output.update(master.transition(true,2,keyAt));
+ assert.equal(output.position(),510);
+ now=5400;assert.equal(output.position(),504);
+ master.transition(false,2,1000);assert.equal(master.position(),510);
+});
 test('elapsed-only timer starts once, continues through pauses, freezes on close and resets',()=>{
  let now=100;const timer=createElapsedTimer(()=>now);
  assert.equal(timer.snapshot().durationMs,0);timer.start();now=1100;timer.start();

@@ -67,10 +67,11 @@
     function isDirty() { return signature() !== (savedSignature ?? initialSignature); }
     function refreshStatus() {
         if (busy || error) return;
-        const dirty = isDirty();
+        const currentSignature = signature();
+        const dirty = currentSignature !== (savedSignature ?? initialSignature);
         nameLabel.textContent = name;
         statusLabel.dataset.state = dirty ? 'dirty' : 'saved';
-        statusLabel.textContent = downloadSignature !== null && signature() === downloadSignature
+        statusLabel.textContent = downloadSignature !== null && currentSignature === downloadSignature
             ? '다운로드 요청됨 · 파일 확인' : dirty ? '저장하지 않은 변경사항' : savedSignature === null ? '저장 전' : '저장됨';
         document.title = 'INVIDE TELEPROMPT ' + document.querySelector('.ver').textContent.replace('Editor Ver ', '') + ' — ' + name + (dirty ? ' *' : '');
     }
@@ -144,7 +145,7 @@
         });
         playbackState.playing = false; playbackState.speed = settings.speed;
         takeRecorder = createTakeRecorder({ load: () => records, resumeSavedTake: true,
-            save: data => { localStorage.setItem(takeStorageKey, JSON.stringify(data)); window.projectFiles?.refreshStatus(); } });
+            save: data => { localStorage.setItem(takeStorageKey, JSON.stringify(data)); } });
         autoTakeArmed = true;
         setAlign(settings.align);
         document.querySelector('.editor-scroll-wrapper').scrollTop = document.querySelector('.editor-scroll-wrapper').scrollHeight * currentEditorRatio;

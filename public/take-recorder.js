@@ -321,7 +321,7 @@ function createTakeRecorder(options = {}) {
         persist(); return snapshot();
     }
     persist();
-    return {start, end, setPlayback, mark, snapshot, persist, exportData, setScript, observe, prepareReread, confirmReread, cancelReread, undoReread, resetSession, resumeSavedTake};
+    return {start, end, setPlayback, mark, snapshot, persist, exportData, setScript, observe, prepareReread, confirmReread, cancelReread, undoReread, resetSession, resumeSavedTake, isRecording:()=>active!==null};
 }
 function scriptChange(before, after) {
     let start=0;

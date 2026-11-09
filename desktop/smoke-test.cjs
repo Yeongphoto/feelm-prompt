@@ -120,6 +120,28 @@ async function run({ app, editor, prompts, screen, dialog, output }) {
             assert.equal(await editor.webContents.executeJavaScript('takeRecorder.snapshot().number'),autoNumber);
         } finally {first.webContents.debugger.detach();}
         report.spaceAfterPanelButton = true;
+        await first.webContents.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' '}))");
+        await waitFor(async()=>await first.webContents.executeJavaScript('playing'));
+        await editor.webContents.executeJavaScript(`window.originalPlaybackRequest=requestPlaybackCommand;
+            requestPlaybackCommand=(...args)=>setTimeout(()=>originalPlaybackRequest(...args),300);void 0;`);
+        const stoppedAt=await first.webContents.executeJavaScript(`(() => {
+            window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',key:' '}));
+            return {playing,pos};
+        })()`);
+        assert.equal(stoppedAt.playing,false,'Space must freeze locally before parent acknowledges');
+        await waitFor(async()=>await editor.webContents.executeJavaScript('!playbackState.playing'));
+        await waitFor(async()=>await Promise.all([...prompts.keys()].map(win=>win.webContents.executeJavaScript('!playing'))).then(values=>values.every(Boolean)));
+        for(const win of prompts.keys()) assert.ok(Math.abs(await win.webContents.executeJavaScript('pos')-stoppedAt.pos)<0.1,'Delayed stop must retain key-time position on every output');
+        await editor.webContents.executeJavaScript('requestPlaybackCommand=originalPlaybackRequest;void 0');
+        const cacheCheck=await first.webContents.executeJavaScript(`(() => {
+            const before=scriptTextIndex();captureTakePosition();
+            const reused=scriptTextIndex()===before;
+            const extra=document.createTextNode('cache check');el.append(extra);
+            const changed=scriptTextIndex()!==before;extra.remove();scriptTextIndex();
+            return reused&&changed;
+        })()`);
+        assert.equal(cacheCheck,true);
+        report.delayedSpaceStopAndTextCache=true;
         report.firstSpaceStartsRecording = true;
         assert.equal(editor.webContents.backgroundThrottling,false);
         for (const win of prompts.keys()) assert.equal(win.webContents.backgroundThrottling,false);
@@ -156,7 +178,7 @@ async function run({ app, editor, prompts, screen, dialog, output }) {
         assert.equal(await first.webContents.executeJavaScript("getComputedStyle(document.getElementById('room-summary-time')).fontSize"),'40px');
         assert.equal(await first.webContents.executeJavaScript("document.getElementById('room-summary-time').getBoundingClientRect().top < document.querySelector('.playback-main').getBoundingClientRect().top"),true);
         assert.equal(await first.webContents.executeJavaScript("document.querySelector('.room-summary').textContent.includes('(낭독')"),true);
-        const timelineEnds = await first.webContents.executeJavaScript("(async()=>{const saved=pos;const tick=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));pos=540;el.style.top=pos+'px';await tick();const start=document.getElementById('script-timeline').getAttribute('aria-valuenow');pos=540-el.offsetHeight;el.style.top=pos+'px';await tick();const end=document.getElementById('script-timeline').getAttribute('aria-valuenow');pos=saved;el.style.top=pos+'px';await tick();return [start,end];})()");
+        const timelineEnds = await first.webContents.executeJavaScript("(async()=>{const saved=pos;const tick=()=>new Promise(resolve=>{const until=performance.now()+60;function frame(){if(performance.now()>=until)resolve();else requestAnimationFrame(frame);}requestAnimationFrame(frame);});pos=540;el.style.top=pos+'px';await tick();const start=document.getElementById('script-timeline').getAttribute('aria-valuenow');pos=540-el.offsetHeight;el.style.top=pos+'px';await tick();const end=document.getElementById('script-timeline').getAttribute('aria-valuenow');pos=saved;el.style.top=pos+'px';await tick();return [start,end];})()");
         assert.deepEqual(timelineEnds,['0','100']);
         for (const win of [...prompts.keys()].slice(1)) assert.equal(await win.webContents.executeJavaScript("document.getElementById('script-timeline')===null"),true);
         report.largeTopTimesAndTimeline = true;
