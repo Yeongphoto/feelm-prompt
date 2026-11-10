@@ -111,6 +111,10 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         // A renderer without preload exercises the exact web file-handle path and common file format.
         web = new BrowserWindow({ show: false, width: 1440, height: 960, webPreferences: { contextIsolation: true, sandbox: true } });
         await web.loadFile(path.join(__dirname, '..', 'public', 'index.html'));
+        assert.equal(await web.webContents.executeJavaScript(`slideMaterials.load(new File([${JSON.stringify(require('./slides-smoke.cjs').fixture())}],'web.pdf'))`),true);
+        assert.equal(await web.webContents.executeJavaScript('slideMaterials.turn(1)'),true);
+        await web.webContents.executeJavaScript('slideMaterials.clear()');
+        report.pdfWithoutDesktopPreload=true;
         await web.webContents.executeJavaScript(`(() => {
             window.fileText=${JSON.stringify(original)};
             window.confirm=()=>true;

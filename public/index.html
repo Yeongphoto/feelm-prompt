@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" href="app-updates.css">
-<title>INVIDE TELEPROMPT 1.6.009</title>
+<title>INVIDE TELEPROMPT 1.6.010</title>
 <style>
     .take-mode { display:inline-flex; align-items:center; gap:9px; margin-left:auto; margin-right:18px; color:#b9c5d0; font-size:13px; cursor:pointer; white-space:nowrap; }
     .take-mode input { accent-color:#00cddd; width:17px; height:17px; margin:0; cursor:pointer; }
@@ -252,7 +252,7 @@
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
         <div id="app-updates" hidden><span role="status" aria-live="polite"></span><button type="button" data-details>업데이트 안내</button></div>
-        <span class="ver">Editor Ver 1.6.009</span>
+        <span class="ver">Editor Ver 1.6.010</span>
     </header>
 
     <div class="editor-card">
@@ -748,7 +748,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.009</title>
+    <title>VI MONITOR ${mon.id} — 1.6.010</title>
     <style>
         img { max-width:100%; height:auto; }
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
@@ -1024,6 +1024,9 @@ async function startPrompter() {
             // Hit-test the script even when the floating panel covers the guide.
             // Pointer hit-testing changes synchronously; layout and visible content stay put.
             const room = document.getElementById('control-room');
+            const slides = document.getElementById('slide-output');
+            const slidePointerEvents = slides?.style.pointerEvents;
+            if (slides) slides.style.pointerEvents='none';
             const previousPointerEvents = room?.style.pointerEvents;
             if (room) room.style.pointerEvents = 'none';
             try {
@@ -1051,10 +1054,11 @@ async function startPrompter() {
             }
             window.opener.postMessage({cmd:'takePosition',val:point},'*');
             return point;
-            } finally { if (room) room.style.pointerEvents = previousPointerEvents; }
+            } finally { if (room) room.style.pointerEvents = previousPointerEvents; if(slides) slides.style.pointerEvents=slidePointerEvents; }
         }
         if (takeEnabled && ${mon.id} === 1) setInterval(captureTakePosition,100);
         (${setupDirectorRoom.toString()})();
+        (${setupSlidesOutput.toString()})(${mon.id});
         let drag = null;
         function sendDragCommand(cmd, val) {
             if (cmd === 'setPlaying') captureTakePosition();
@@ -1358,6 +1362,7 @@ document.addEventListener("keydown", (e) => {
 
 window.addEventListener("message", (e) => {
     if (childWindows.includes(e.source) && e.data && e.data.cmd) {
+        if (['slideTurn','slideStateRequest'].includes(e.data.cmd)) return;
         if (e.data.cmd === 'sampledPlayback') {
             const request = playbackSample;
             if (request && e.source === request.director && e.data.val?.requestId === request.id) {
@@ -1420,6 +1425,7 @@ window.addEventListener("message", (e) => {
 </script>
 <script src="script-images.js"></script>
 <script src="project-files.js"></script>
+<script src="slides.js"></script>
 <dialog id="update-dialog" aria-labelledby="update-title">
     <div class="update-head">
         <div class="update-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></div>

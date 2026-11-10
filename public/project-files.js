@@ -123,6 +123,7 @@
         });
         closePrompters();
         input.innerHTML = html;
+        window.slideMaterials?.clear();
         normalizeScriptFonts();
         savedSelection = null; window.getSelection().removeAllRanges();
         currentCaret = project.view.caret;

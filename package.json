@@ -1,7 +1,7 @@
 {
   "name": "invide-teleprompter-hosting",
   "private": true,
-  "version": "1.6.9",
+  "version": "1.6.10",
   "description": "INVIDE Teleprompter Firebase Hosting site",
   "main": "desktop/main.cjs",
   "author": "INVIDE",
@@ -11,18 +11,21 @@
   },
   "scripts": {
     "dev": "firebase emulators:start --only hosting",
-    "predesktop": "install-electron",
+    "predesktop": "install-electron && npm run pdf:prepare",
     "desktop": "electron .",
-    "predesktop:check": "install-electron",
+    "predesktop:check": "install-electron && npm run pdf:prepare",
     "desktop:check": "node desktop/check.cjs",
     "build:desktop": "electron-builder --win --x64 --publish never",
     "deploy": "firebase deploy --only hosting",
     "preview": "firebase hosting:channel:deploy preview",
     "version:sync": "node scripts/sync-version.cjs",
-    "prebuild:desktop": "npm run version:sync && node scripts/check-release-notes.cjs",
-    "predeploy": "npm run version:sync",
+    "prebuild:desktop": "npm run version:sync && node scripts/check-release-notes.cjs && npm run pdf:prepare",
+    "predeploy": "npm run version:sync && npm run pdf:prepare",
     "test": "node --test test/*.test.cjs",
-    "release:github": "node scripts/github-release.cjs"
+    "release:github": "node scripts/github-release.cjs",
+    "pdf:prepare": "node scripts/prepare-pdf.cjs",
+    "predev": "npm run pdf:prepare",
+    "prepreview": "npm run pdf:prepare"
   },
   "build": {
     "appId": "com.invide.teleprompter",
@@ -41,12 +44,12 @@
         "zip"
       ],
       "signAndEditExecutable": false,
-      "artifactName": "INVIDE-Teleprompter-1.6.009-${arch}-Portable.${ext}"
+      "artifactName": "INVIDE-Teleprompter-1.6.010-${arch}-Portable.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "INVIDE-Teleprompter-1.6.009-${arch}-Setup.exe",
+      "artifactName": "INVIDE-Teleprompter-1.6.010-${arch}-Setup.exe",
       "include": "desktop/installer.nsh"
     },
     "publish": [
@@ -61,7 +64,8 @@
   "devDependencies": {
     "electron": "^44.5.1",
     "electron-builder": "^26.15.3",
-    "firebase-tools": "^14.0.0"
+    "firebase-tools": "^14.0.0",
+    "pdfjs-dist": "^6.5.438"
   },
   "dependencies": {
     "electron-updater": "^6.8.9"

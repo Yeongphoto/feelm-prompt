@@ -142,6 +142,7 @@ async function run({ app, editor, prompts, screen, dialog, output }) {
         })()`);
         assert.equal(cacheCheck,true);
         report.delayedSpaceStopAndTextCache=true;
+        await require('./slides-smoke.cjs').run({editor,first,prompts,waitFor,report,output});
         report.firstSpaceStartsRecording = true;
         assert.equal(editor.webContents.backgroundThrottling,false);
         for (const win of prompts.keys()) assert.equal(win.webContents.backgroundThrottling,false);

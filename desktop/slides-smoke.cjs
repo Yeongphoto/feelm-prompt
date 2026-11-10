@@ -1,0 +1,37 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+function fixture(){
+ const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+ '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 640 360] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >>',
+ '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 640 360] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>',
+ '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+ for(const n of [1,2]){const s='BT /F1 48 Tf 70 180 Td (Lecture '+n+') Tj ET';objects.push('<< /Length '+s.length+' >>\nstream\n'+s+'\nendstream');}
+ let data='%PDF-1.4\n',offsets=[0];objects.forEach((s,i)=>{offsets.push(data.length);data+=(i+1)+' 0 obj\n'+s+'\nendobj\n';});
+ const xref=data.length;data+='xref\n0 8\n0000000000 65535 f \n'+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';return data;
+}
+async function run({editor,first,prompts,waitFor,report,output}){
+ const data=JSON.stringify(fixture());
+ assert.equal(await editor.webContents.executeJavaScript(`slideMaterials.load(new File([${data}],'lecture.pdf',{type:'application/pdf'}))`),true);
+ await editor.webContents.executeJavaScript("document.getElementById('slide-target').value='3';document.getElementById('slide-target').dispatchEvent(new Event('change'));broadcastCommand('setPlaying',true)");
+ await waitFor(async()=>await first.webContents.executeJavaScript("playing&&!document.getElementById('slide-output').hidden&&document.querySelector('#slide-output img').complete"));
+ const actor=[...prompts.keys()].find(w=>w.promptId===3);
+ await waitFor(async()=>await actor.webContents.executeJavaScript("!document.getElementById('slide-output').hidden&&document.querySelector('#slide-output img').naturalWidth>0"));
+ const before=await editor.webContents.executeJavaScript('({speed:playbackState.speed,number:takeRecorder.snapshot().number})');
+ const pos=await first.webContents.executeJavaScript('pos');
+ await first.webContents.executeJavaScript("(()=>{const b=document.querySelector('#slide-output button:last-child');b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,isPrimary:true,pointerId:90}));b.click();})()");
+ await waitFor(async()=>await editor.webContents.executeJavaScript('slideMaterials.state().page===2&&!slideMaterials.state().busy'));
+ assert.equal(await first.webContents.executeJavaScript('playing&&drag===null'),true);
+ assert.equal(await editor.webContents.executeJavaScript('playbackState.playing'),true);
+ assert.deepEqual(await editor.webContents.executeJavaScript('({speed:playbackState.speed,number:takeRecorder.snapshot().number})'),before);
+ assert.ok(await first.webContents.executeJavaScript('pos')<pos);
+ await waitFor(async()=>await first.webContents.executeJavaScript("document.querySelector('#slide-output span').textContent==='2 / 2'"));
+ assert.equal(await editor.webContents.executeJavaScript('slideMaterials.turn(1)'),false);
+ assert.equal(await editor.webContents.executeJavaScript('slideMaterials.turn(-1)'),true);
+ fs.writeFileSync(output.replace(/\.json$/,'-slides.png'),(await first.webContents.capturePage()).toPNG());
+ const old=await editor.webContents.executeJavaScript('slideMaterials.state().url');
+ assert.equal(await editor.webContents.executeJavaScript("slideMaterials.load(new File(['invalid'],'bad.pdf'))"),false);
+ assert.equal(await editor.webContents.executeJavaScript('slideMaterials.state().url'),old);
+ await editor.webContents.executeJavaScript("slideMaterials.clear();broadcastCommand('setPlaying',false)");
+ await waitFor(async()=>await first.webContents.executeJavaScript("!playing&&document.getElementById('slide-output').hidden"));
+ report.pdfMousePagingWithoutPlaybackInterruption=true;
+}
+module.exports={run,fixture};
