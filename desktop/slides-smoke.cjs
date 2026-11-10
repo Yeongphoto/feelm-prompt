@@ -42,9 +42,19 @@ async function run({editor,first,prompts,waitFor,report,output}){
   const start=await first.webContents.executeJavaScript('pos');
   await first.webContents.executeJavaScript("document.querySelector('#slide-output button:last-child').click()");
   await waitFor(async()=>await editor.webContents.executeJavaScript('slideMaterials.state().page===2'));
-  try {await waitFor(async()=>await first.webContents.executeJavaScript("(()=>{const doc=document.querySelector('#slide-output iframe')?.contentDocument;return doc?.getElementById('message')?.hidden&&doc?.getElementById('page').textContent.includes('2');})()"));}
+  try {await waitFor(async()=>await first.webContents.executeJavaScript("(()=>{const doc=document.querySelector('#slide-output iframe')?.contentDocument;return doc?.getElementById('message')?.hidden&&doc?.getElementById('page').dataset.page==='2';})()"));}
   catch(error){report.nativeViewerDebug=await first.webContents.executeJavaScript("(()=>{const frame=document.querySelector('#slide-output iframe');return {src:frame?.src,text:frame?.contentDocument?.body?.textContent};})()");throw error;}
   assert.equal(await first.webContents.executeJavaScript('playing&&drag===null'),true);
+  const layout=await first.webContents.executeJavaScript(`(()=>{const box=document.getElementById('slide-output'),img=box.querySelector('img'),frame=box.querySelector('iframe'),r=box.getBoundingClientRect(),f=frame.getBoundingClientRect();return {imageDisplay:getComputedStyle(img).display,imageHeight:img.getBoundingClientRect().height,frameHeight:f.height,boxHeight:r.height,inside:f.top>=r.top&&f.bottom<=r.bottom&&r.bottom<=innerHeight};})()`);
+  assert.equal(layout.imageDisplay,'none',kind+' must hide PDF image');
+  assert.equal(layout.imageHeight,0,kind+' must not reserve blank PDF space');
+  assert.equal(layout.frameHeight,203);assert.ok(layout.boxHeight<320);assert.equal(layout.inside,true);
+  await first.webContents.executeJavaScript(`(()=>{window.smokeRenders=0;window.smokeRenderListener=e=>{if(e.source===document.querySelector('#slide-output iframe')?.contentWindow&&e.data?.channel==='invide-material'&&e.data.type==='page')window.smokeRenders++;};addEventListener('message',window.smokeRenderListener);})()`);
+  await editor.webContents.executeJavaScript('slideMaterials.publish();slideMaterials.publish();slideMaterials.publish()');
+  await first.webContents.executeJavaScript(`new Promise(resolve=>setTimeout(resolve,150))`);
+  assert.equal(await first.webContents.executeJavaScript('window.smokeRenders'),0,kind+' duplicate state must not redraw');
+  await first.webContents.executeJavaScript("removeEventListener('message',window.smokeRenderListener)");
+  fs.writeFileSync(output.replace(/\.json$/,'-'+kind+'-director.png'),(await first.webContents.capturePage()).toPNG());
   assert.ok(await first.webContents.executeJavaScript('pos')<start);
   fs.writeFileSync(output.replace(/\.json$/,'-'+kind+'.png'),(await actor.webContents.capturePage()).toPNG());
   assert.equal(await editor.webContents.executeJavaScript('slideMaterials.turn(-1)'),true);
@@ -53,6 +63,7 @@ async function run({editor,first,prompts,waitFor,report,output}){
   assert.equal(await editor.webContents.executeJavaScript('slideMaterials.state().url'),beforeUrl);
   await editor.webContents.executeJavaScript('slideMaterials.clear();broadcastCommand(\'setPlaying\',false)');
   report[kind+'DirectViewerWithoutPlaybackInterruption']=true;
+  report[kind+'CompactLayoutAndNoDuplicateRendering']=true;
  }
 }
 module.exports={run,fixture};

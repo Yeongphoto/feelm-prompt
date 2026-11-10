@@ -1,16 +1,17 @@
 function createMaterialFrame(host,baseUrl) {
-    let iframe=null,url='',kind='',pending=null,sequence=0,page=1;
+    let iframe=null,url='',kind='',pending=null,page=1,ready=false,sentPage=0;
+    function sendPage(){if(ready&&sentPage!==page){sentPage=page;iframe.contentWindow.postMessage({channel:'invide-material',type:'page',page},'*');}}
     const receive=event=>{
         if(!iframe||event.source!==iframe.contentWindow||event.data?.channel!=='invide-material')return;
         if(event.data.type==='error'&&pending){clearTimeout(pending.timer);pending.reject(Error(event.data.message));pending=null;}
-        if(event.data.type==='ready'){iframe.contentWindow.postMessage({channel:'invide-material',type:'page',page},'*');if(pending){clearTimeout(pending.timer);pending.resolve(event.data.count);pending=null;}}
+        if(event.data.type==='ready'){ready=true;sentPage=event.data.page||0;sendPage();if(pending){clearTimeout(pending.timer);pending.resolve(event.data.count);pending=null;}}
     };
     addEventListener('message',receive);
-    function reset(){sequence++;if(pending){clearTimeout(pending.timer);pending.reject(Error('자료 열기가 취소되었습니다.'));pending=null;}iframe?.remove();iframe=null;url='';}
+    function reset(){ready=false;sentPage=0;if(pending){clearTimeout(pending.timer);pending.reject(Error('자료 열기가 취소되었습니다.'));pending=null;}iframe?.remove();iframe=null;url='';}
     return {
         async show(state){
             page=state.page||1;
-            if(url===state.url&&kind===state.kind&&iframe){iframe.contentWindow.postMessage({channel:'invide-material',type:'page',page:state.page},'*');return;}
+            if(url===state.url&&kind===state.kind&&iframe){sendPage();return;}
             reset();url=state.url;kind=state.kind;
             iframe=document.createElement('iframe');iframe.title='강의 자료 보기';iframe.tabIndex=-1;
             iframe.setAttribute('sandbox','allow-scripts allow-same-origin');

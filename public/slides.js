@@ -33,7 +33,8 @@ function setupSlidesOutput(id,baseUrl) {
         if(e.source!==window.opener||e.data?.cmd!=='slideState')return;
         const s=e.data.val;box.hidden=!s.url||(id!==1&&s.target!==id);
         if(box.hidden){nativeFrame?.destroy();nativeFrame=null;image.removeAttribute('src');return;}
-        const native=s.kind==='pptx'||s.kind==='hwpx';image.hidden=native;nativeHost.hidden=!native;
+        const native=s.kind==='pptx'||s.kind==='hwpx';image.hidden=native;image.style.display=native?'none':'block';nativeHost.hidden=!native;
+        if(native)image.removeAttribute('src');
         if(native){nativeFrame ||= createMaterialFrame(nativeHost,baseUrl);nativeFrame.show(s).catch(error=>{nativeHost.title=error.message;});}
         else {nativeFrame?.destroy();nativeFrame=null;if(image.getAttribute('src')!==s.url)image.src=s.url;}
         if(id===1){label.textContent=s.page+' / '+s.count+(s.busy?' · 준비 중':'');previous.disabled=s.busy||s.page<=1;next.disabled=s.busy||s.page>=s.count;box.title=s.name;}

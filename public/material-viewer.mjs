@@ -1,10 +1,10 @@
 const params=new URLSearchParams(location.search),kind=params.get('kind'),source=params.get('source');
 const host=document.getElementById('page'),message=document.getElementById('message');
-let viewer=null,documentModel=null,count=0,requested=Number(params.get('page'))||1,drawing=false,closed=false;
+let viewer=null,documentModel=null,count=0,requested=Number(params.get('page'))||1,rendered=0,drawing=false,closed=false;
 const notify=(type,extra={})=>parent.postMessage({channel:'invide-material',type,...extra},'*');
 function fail(error){const text=error?.message||String(error);message.hidden=false;message.textContent='표시 실패: '+text;notify('error',{message:text});}
 async function draw(){
-    if(drawing||!count||closed)return;drawing=true;
+    if(drawing||!count||closed||rendered===requested)return;drawing=true;
     try{
         let page;
         do{
@@ -22,7 +22,7 @@ async function draw(){
                 svg.setAttribute('width','100%');svg.setAttribute('height','100%');svg.style.background='white';host.replaceChildren(document.importNode(svg,true));
             }
             host.querySelectorAll('audio,video,iframe').forEach(node=>node.remove());
-            message.hidden=true;notify('page',{page});
+            rendered=page;host.dataset.page=String(page);message.hidden=true;notify('page',{page});
         }while(page!==requested&&!closed);
     }catch(e){fail(e);}finally{drawing=false;}
 }
@@ -37,6 +37,9 @@ try{
         const {PptxViewer,RECOMMENDED_ZIP_LIMITS}=await import('./vendor/materials/pptx.mjs');
         viewer=await PptxViewer.open(bytes,host,{renderMode:'slide',fitMode:'contain',zipLimits:RECOMMENDED_ZIP_LIMITS,lazySlides:true,lazyMedia:true,externalMedia:'block',pdfjs:false});
         count=viewer.slideCount;
+        // PptxViewer.open already renders slide 1.
+        host.querySelectorAll('audio,video,iframe').forEach(node=>node.remove());
+        rendered=1;host.dataset.page='1';message.hidden=true;
     }else{
         const {default:init,HwpDocument}=await import('./vendor/materials/rhwp.js');
         const context=document.createElement('canvas').getContext('2d');
@@ -45,5 +48,5 @@ try{
         documentModel=new HwpDocument(new Uint8Array(bytes));count=documentModel.pageCount();
     }
     if(!count)throw Error('표시할 페이지가 없습니다.');
-    requested=Math.max(1,Math.min(count,requested));await draw();notify('ready',{count});
+    requested=Math.max(1,Math.min(count,requested));await draw();if(rendered)notify('ready',{count,page:rendered});
 }catch(e){fail(e);}
