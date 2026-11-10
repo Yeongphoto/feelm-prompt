@@ -6,3 +6,4 @@ for(const name of ['pdf','pdf.worker'])fs.copyFileSync(path.join(source,'build',
 for(const name of ['cmaps','standard_fonts','wasm'])fs.cpSync(path.join(source,name),path.join(target,name),{recursive:true});
 fs.copyFileSync(path.join(source,'LICENSE'),path.join(target,'LICENSE'));
 console.log('Local PDF viewer assets prepared.');
+require('./prepare-materials.cjs');

@@ -1,5 +1,6 @@
 node_modules/
 public/vendor/pdfjs/
+public/vendor/materials/
 release/
 .firebase/
 firebase-debug.log*

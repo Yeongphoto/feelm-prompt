@@ -1,4 +1,4 @@
-function setupSlidesOutput(id) {
+function setupSlidesOutput(id,baseUrl) {
     const box=document.createElement('section');
     box.id='slide-output'; box.hidden=true;
     box.style.cssText=id===1
@@ -7,6 +7,9 @@ function setupSlidesOutput(id) {
     const image=document.createElement('img');image.alt='강의 자료';
     image.style.cssText=id===1?'display:block;width:100%;height:203px;object-fit:contain;background:#000':'width:100%;height:100%;object-fit:contain';
     box.append(image);
+    const nativeHost=document.createElement('div');nativeHost.hidden=true;
+    nativeHost.style.cssText=id===1?'width:100%;height:203px':'width:100%;height:100%';
+    box.append(nativeHost);let nativeFrame=null;
     let previous,next,label;
     if(id===1) {
         const handle=document.createElement('div');handle.textContent='⠿ 강의 자료';
@@ -29,8 +32,10 @@ function setupSlidesOutput(id) {
     addEventListener('message',e=>{
         if(e.source!==window.opener||e.data?.cmd!=='slideState')return;
         const s=e.data.val;box.hidden=!s.url||(id!==1&&s.target!==id);
-        if(box.hidden)return;
-        if(image.getAttribute('src')!==s.url)image.src=s.url;
+        if(box.hidden){nativeFrame?.destroy();nativeFrame=null;image.removeAttribute('src');return;}
+        const native=s.kind==='pptx'||s.kind==='hwpx';image.hidden=native;nativeHost.hidden=!native;
+        if(native){nativeFrame ||= createMaterialFrame(nativeHost,baseUrl);nativeFrame.show(s).catch(error=>{nativeHost.title=error.message;});}
+        else {nativeFrame?.destroy();nativeFrame=null;if(image.getAttribute('src')!==s.url)image.src=s.url;}
         if(id===1){label.textContent=s.page+' / '+s.count+(s.busy?' · 준비 중':'');previous.disabled=s.busy||s.page<=1;next.disabled=s.busy||s.page>=s.count;box.title=s.name;}
     });
     window.opener.postMessage({cmd:'slideStateRequest'},'*');
@@ -42,12 +47,16 @@ function setupSlidesOutput(id) {
     section.innerHTML='<strong>강의 자료</strong><button type="button" class="tool-btn" id="slide-load">PDF 불러오기</button><input id="slide-file" type="file" accept=".pdf,application/pdf" hidden><img id="slide-preview" alt="자료 미리보기" hidden style="width:96px;height:54px;object-fit:contain;background:#000"><label>자료 출력 <select id="slide-target"><option value="0">미리보기만</option><option value="2">MONITOR 2</option><option value="3">MONITOR 3</option></select></label><button type="button" class="tool-btn" id="slide-clear">자료 닫기</button><span id="slide-status" role="status">PDF 지원 · 자료는 .prt에 저장되지 않습니다.</span>';
     document.querySelector('.action-area').before(section);
     const byId=id=>document.getElementById(id),status=byId('slide-status'),preview=byId('slide-preview');
-    let pdf=null,loading=null,page=0,count=0,url='',name='',busy=false,generation=0;
+    const idleHint='PDF · PPTX · HWPX 직접 보기 · .prt 저장 제외';
+    byId('slide-load').textContent='자료 불러오기';
+    byId('slide-file').accept='.pdf,.pptx,.hwpx';
+    status.textContent=idleHint;
+    let pdf=null,loading=null,page=0,count=0,url='',name='',busy=false,generation=0,kind='pdf',nativeFrame=null,nativeHost=null;
     let libPromise;
     const base=new URL('vendor/pdfjs/',document.baseURI);
     function library(){return libPromise ||= import(new URL('pdf.mjs',base).href).then(lib=>{lib.GlobalWorkerOptions.workerSrc=new URL('pdf.worker.mjs',base).href;return lib;}).catch(e=>{libPromise=null;throw e;});}
-    function state(){return {page,count,url,name,busy,target:Number(byId('slide-target').value)};}
-    function publish(){const s=state();childWindows.filter(w=>!w.closed).forEach(w=>w.postMessage({cmd:'slideState',val:s},'*'));preview.hidden=!url;if(url)preview.src=url;byId('slide-load').disabled=busy;}
+    function state(){return {page,count,url,name,busy,kind,target:Number(byId('slide-target').value)};}
+    function publish(){const s=state();childWindows.filter(w=>!w.closed).forEach(w=>w.postMessage({cmd:'slideState',val:s},'*'));preview.hidden=!url||kind!=='pdf';if(url&&kind==='pdf')preview.src=url;byId('slide-load').disabled=busy;}
     async function render(doc,number){
         const p=await doc.getPage(number),v=p.getViewport({scale:1});
         const viewport=p.getViewport({scale:Math.min(1920/v.width,1080/v.height)});
@@ -60,29 +69,45 @@ function setupSlidesOutput(id) {
     function replaceUrl(next){const old=url;url=next;publish();if(old)setTimeout(()=>URL.revokeObjectURL(old),2000);}
     async function load(file){
         if(!file)return false;
-        const token=++generation;busy=true;publish();status.textContent='PDF를 준비하고 있습니다…';let candidate,task;
+        const token=++generation;busy=true;publish();let candidate,task,candidateFrame,candidateHost,candidateUrl;
+        const nextKind=file.name.split('.').at(-1).toLowerCase();
+        status.textContent='자료를 읽고 있습니다…';
         try {
-            if(file.size>50*1024*1024)throw Error('50MB 이하 PDF를 선택하세요.');
+            if(file.size>50*1024*1024)throw Error('50MB 이하 자료를 선택하세요.');
+            if(!['pdf','pptx','hwpx'].includes(nextKind))throw Error('PDF, PPTX, HWPX 파일을 선택하세요. 구형 PPT/HWP는 지원하지 않습니다.');
+            if(nextKind!=='pdf'){
+                candidateUrl=URL.createObjectURL(file);
+                candidateHost=document.createElement('div');candidateHost.style.cssText='width:96px;height:54px;position:fixed;left:-10000px;top:0;overflow:hidden';
+                section.append(candidateHost);candidateFrame=createMaterialFrame(candidateHost,document.baseURI);
+                const total=await candidateFrame.show({url:candidateUrl,kind:nextKind,page:1});
+                if(token!==generation){candidateFrame.destroy();candidateHost.remove();URL.revokeObjectURL(candidateUrl);return false;}
+                await pdf?.loadingTask.destroy();pdf=null;nativeFrame?.destroy();nativeHost?.remove();
+                nativeFrame=candidateFrame;nativeHost=candidateHost;nativeHost.style.cssText='width:96px;height:54px;overflow:hidden';
+                kind=nextKind;page=1;count=total;name=file.name;busy=false;replaceUrl(candidateUrl);
+                status.textContent=name+' · '+count+'페이지 · 직접 보기 (일부 서식은 원본과 다를 수 있음)';return true;
+            }
+            const bytes=new Uint8Array(await file.arrayBuffer());
             const lib=await library();if(token!==generation)return false;
-            loading=lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),cMapUrl:new URL('cmaps/',base).href,cMapPacked:true,standardFontDataUrl:new URL('standard_fonts/',base).href,wasmUrl:new URL('wasm/',base).href,isEvalSupported:false});
+            loading=lib.getDocument({data:bytes,cMapUrl:new URL('cmaps/',base).href,cMapPacked:true,standardFontDataUrl:new URL('standard_fonts/',base).href,wasmUrl:new URL('wasm/',base).href,isEvalSupported:false});
             task=loading;
             task.onPassword=()=>{task.destroy().catch(()=>{});};
             candidate=await loading.promise;const next=await render(candidate,1);
             if(token!==generation){URL.revokeObjectURL(next);await candidate.loadingTask.destroy();return false;}
-            const old=pdf;pdf=candidate;page=1;count=pdf.numPages;name=file.name;busy=false;replaceUrl(next);await old?.loadingTask.destroy();
+            const old=pdf;pdf=candidate;nativeFrame?.destroy();nativeFrame=null;nativeHost?.remove();nativeHost=null;kind='pdf';page=1;count=pdf.numPages;name=file.name;busy=false;replaceUrl(next);await old?.loadingTask.destroy();
             status.textContent=name+' · '+count+'페이지 · 모니터1에서 넘길 수 있습니다. (.prt 저장 제외)';return true;
-        }catch(e){await task?.destroy().catch(()=>{});if(token===generation){status.textContent='PDF 불러오기 실패 · 암호 없는 PDF인지 확인하세요. '+e.message;}return false;}
+        }catch(e){candidateFrame?.destroy();candidateHost?.remove();if(candidateUrl)URL.revokeObjectURL(candidateUrl);await task?.destroy().catch(()=>{});if(token===generation){status.textContent='자료 불러오기 실패 · '+e.message;}return false;}
         finally{if(token===generation){busy=false;loading=null;publish();}}
     }
     async function turn(delta){
-        if(busy||!pdf||![-1,1].includes(delta))return false;
+        if(busy||!url||![-1,1].includes(delta))return false;
         const number=Math.max(1,Math.min(count,page+delta));if(number===page)return false;
+        if(kind!=='pdf'){page=number;await nativeFrame.show(state());publish();return true;}
         const token=generation;busy=true;publish();
         try{const next=await render(pdf,number);if(token!==generation){URL.revokeObjectURL(next);return false;}page=number;busy=false;replaceUrl(next);return true;}
         catch(e){if(token===generation)status.textContent='페이지 표시 실패: '+e.message;return false;}
         finally{if(token===generation){busy=false;publish();}}
     }
-    function clear(){generation++;loading?.destroy().catch(()=>{});loading=null;pdf?.loadingTask.destroy().catch(()=>{});pdf=null;busy=false;page=count=0;name='';replaceUrl('');preview.removeAttribute('src');status.textContent='PDF 지원 · 자료는 .prt에 저장되지 않습니다.';}
+    function clear(){generation++;loading?.destroy().catch(()=>{});loading=null;pdf?.loadingTask.destroy().catch(()=>{});pdf=null;nativeFrame?.destroy();nativeFrame=null;nativeHost?.remove();nativeHost=null;kind='pdf';busy=false;page=count=0;name='';replaceUrl('');preview.removeAttribute('src');status.textContent=idleHint;}
     byId('slide-load').onclick=()=>byId('slide-file').click();
     byId('slide-file').onchange=async e=>{await load(e.target.files[0]);e.target.value='';};
     byId('slide-clear').onclick=clear;

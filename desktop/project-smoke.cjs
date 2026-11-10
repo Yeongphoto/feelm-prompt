@@ -115,6 +115,14 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         assert.equal(await web.webContents.executeJavaScript('slideMaterials.turn(1)'),true);
         await web.webContents.executeJavaScript('slideMaterials.clear()');
         report.pdfWithoutDesktopPreload=true;
+        for(const kind of ['pptx','hwpx']){
+            const bytes=require('./material-fixtures.cjs')[kind];
+            assert.equal(await web.webContents.executeJavaScript(`slideMaterials.load(new File([Uint8Array.from(atob(${JSON.stringify(bytes)}),c=>c.charCodeAt(0))],'web.${kind}'))`),true);
+            assert.equal(await web.webContents.executeJavaScript('slideMaterials.state().count'),2);
+            await web.webContents.executeJavaScript('slideMaterials.turn(1)');
+            await web.webContents.executeJavaScript('slideMaterials.clear()');
+        }
+        report.directMaterialsWithoutDesktopPreload=true;
         await web.webContents.executeJavaScript(`(() => {
             window.fileText=${JSON.stringify(original)};
             window.confirm=()=>true;

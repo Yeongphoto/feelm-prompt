@@ -33,5 +33,26 @@ async function run({editor,first,prompts,waitFor,report,output}){
  await editor.webContents.executeJavaScript("slideMaterials.clear();broadcastCommand('setPlaying',false)");
  await waitFor(async()=>await first.webContents.executeJavaScript("!playing&&document.getElementById('slide-output').hidden"));
  report.pdfMousePagingWithoutPlaybackInterruption=true;
+ for(const [kind,data] of Object.entries(require('./material-fixtures.cjs'))){
+  const loaded=await editor.webContents.executeJavaScript(`slideMaterials.load(new File([Uint8Array.from(atob(${JSON.stringify(data)}),c=>c.charCodeAt(0))],'lecture.${kind}'))`);
+  assert.equal(loaded,true,await editor.webContents.executeJavaScript("document.getElementById('slide-status').textContent"));
+  assert.equal(await editor.webContents.executeJavaScript('slideMaterials.state().count'),2,kind+' page count');
+  await editor.webContents.executeJavaScript("broadcastCommand('setPlaying',true)");
+  await waitFor(async()=>await first.webContents.executeJavaScript("playing&&!!document.querySelector('#slide-output iframe')"));
+  const start=await first.webContents.executeJavaScript('pos');
+  await first.webContents.executeJavaScript("document.querySelector('#slide-output button:last-child').click()");
+  await waitFor(async()=>await editor.webContents.executeJavaScript('slideMaterials.state().page===2'));
+  try {await waitFor(async()=>await first.webContents.executeJavaScript("(()=>{const doc=document.querySelector('#slide-output iframe')?.contentDocument;return doc?.getElementById('message')?.hidden&&doc?.getElementById('page').textContent.includes('2');})()"));}
+  catch(error){report.nativeViewerDebug=await first.webContents.executeJavaScript("(()=>{const frame=document.querySelector('#slide-output iframe');return {src:frame?.src,text:frame?.contentDocument?.body?.textContent};})()");throw error;}
+  assert.equal(await first.webContents.executeJavaScript('playing&&drag===null'),true);
+  assert.ok(await first.webContents.executeJavaScript('pos')<start);
+  fs.writeFileSync(output.replace(/\.json$/,'-'+kind+'.png'),(await actor.webContents.capturePage()).toPNG());
+  assert.equal(await editor.webContents.executeJavaScript('slideMaterials.turn(-1)'),true);
+  const beforeUrl=await editor.webContents.executeJavaScript('slideMaterials.state().url');
+  assert.equal(await editor.webContents.executeJavaScript(`slideMaterials.load(new File(['bad'],'bad.${kind}'))`),false);
+  assert.equal(await editor.webContents.executeJavaScript('slideMaterials.state().url'),beforeUrl);
+  await editor.webContents.executeJavaScript('slideMaterials.clear();broadcastCommand(\'setPlaying\',false)');
+  report[kind+'DirectViewerWithoutPlaybackInterruption']=true;
+ }
 }
 module.exports={run,fixture};
