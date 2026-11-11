@@ -32,6 +32,8 @@ function setupSlidesOutput(id,baseUrl) {
     addEventListener('message',e=>{
         if(e.source!==window.opener||e.data?.cmd!=='slideState')return;
         const s=e.data.val;box.hidden=!s.url||(id!==1&&s.target!==id);
+        const covered=id!==1&&!box.hidden;
+        if(window.promptMaterialCovered!==covered){window.promptMaterialCovered=covered;window.dispatchEvent(new Event('materialvisibility'));}
         if(box.hidden){nativeFrame?.destroy();nativeFrame=null;image.removeAttribute('src');return;}
         const native=s.kind==='pptx'||s.kind==='hwpx';image.hidden=native;image.style.display=native?'none':'block';nativeHost.hidden=!native;
         if(native)image.removeAttribute('src');

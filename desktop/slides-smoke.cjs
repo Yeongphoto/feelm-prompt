@@ -16,6 +16,11 @@ async function run({editor,first,prompts,waitFor,report,output}){
  const actor=[...prompts.keys()].find(w=>w.promptId===3);
  await waitFor(async()=>await actor.webContents.executeJavaScript("!document.getElementById('slide-output').hidden&&document.querySelector('#slide-output img').naturalWidth>0"));
  const before=await editor.webContents.executeJavaScript('({speed:playbackState.speed,number:takeRecorder.snapshot().number})');
+ await waitFor(async()=>await actor.webContents.executeJavaScript("!!document.getElementById('output-time')&&window.promptMaterialCovered===true"));
+ assert.equal(await actor.webContents.executeJavaScript("Number(getComputedStyle(document.getElementById('output-time')).zIndex)>Number(getComputedStyle(document.getElementById('slide-output')).zIndex)"),true);
+ const hiddenTop=await actor.webContents.executeJavaScript("document.getElementById('tele').style.top");
+ await actor.webContents.executeJavaScript('new Promise(resolve=>setTimeout(resolve,250))');
+ assert.equal(await actor.webContents.executeJavaScript("document.getElementById('tele').style.top"),hiddenTop,'covered script should not repaint on every frame');
  const pos=await first.webContents.executeJavaScript('pos');
  await first.webContents.executeJavaScript("(()=>{const b=document.querySelector('#slide-output button:last-child');b.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,isPrimary:true,pointerId:90}));b.click();})()");
  await waitFor(async()=>await editor.webContents.executeJavaScript('slideMaterials.state().page===2&&!slideMaterials.state().busy'));
@@ -32,6 +37,10 @@ async function run({editor,first,prompts,waitFor,report,output}){
  assert.equal(await editor.webContents.executeJavaScript('slideMaterials.state().url'),old);
  await editor.webContents.executeJavaScript("slideMaterials.clear();broadcastCommand('setPlaying',false)");
  await waitFor(async()=>await first.webContents.executeJavaScript("!playing&&document.getElementById('slide-output').hidden"));
+ await waitFor(async()=>await actor.webContents.executeJavaScript("!window.promptMaterialCovered&&Math.abs(parseFloat(document.getElementById('tele').style.top)-pos)<0.1"));
+ await waitFor(async()=>await actor.webContents.executeJavaScript("document.querySelector('#output-time b').textContent!=='00:00:00'"));
+ assert.equal(await actor.webContents.executeJavaScript("!!document.getElementById('script-timeline')&&!document.getElementById('control-room')"),true);
+ report.actorTimeTimelineAndCoveredRendering=true;
  report.pdfMousePagingWithoutPlaybackInterruption=true;
  for(const [kind,data] of Object.entries(require('./material-fixtures.cjs'))){
   const loaded=await editor.webContents.executeJavaScript(`slideMaterials.load(new File([Uint8Array.from(atob(${JSON.stringify(data)}),c=>c.charCodeAt(0))],'lecture.${kind}'))`);
