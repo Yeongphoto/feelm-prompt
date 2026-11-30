@@ -212,12 +212,15 @@ function createTakeRecorder(options = {}) {
     }
     function mark(type, value) {
         if (!active) return;
+        const wheel = type === 'wheelScroll';
+        // A wheel gesture can send several moves before the next position sample.
+        if (wheel && !position && !segment?.samples.length && active.events.at(-1)?.type === type) return;
         closeSegment(type);
         position = null; pending = null;
         lastPosition = null;
         active.events.push({type, atMs:elapsed(), value});
         openSegment(value?.caret || null);
-        persist();
+        if (!wheel) persist();
     }
     function setScript(html, text) {
         if (!active || active.scriptVersions.at(-1).text === text) return;

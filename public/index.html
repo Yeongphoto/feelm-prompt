@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <link rel="stylesheet" href="app-updates.css">
-<title>INVIDE TELEPROMPT 1.6.013</title>
+<title>INVIDE TELEPROMPT 1.6.014</title>
 <style>
     .take-mode { display:inline-flex; align-items:center; gap:9px; margin-left:auto; margin-right:18px; color:#b9c5d0; font-size:13px; cursor:pointer; white-space:nowrap; }
     .take-mode input { accent-color:#00cddd; width:17px; height:17px; margin:0; cursor:pointer; }
@@ -252,7 +252,7 @@
     <header>
         <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
         <div id="app-updates" hidden><span role="status" aria-live="polite"></span><button type="button" data-details>업데이트 안내</button></div>
-        <span class="ver">Editor Ver 1.6.013</span>
+        <span class="ver">Editor Ver 1.6.014</span>
     </header>
 
     <div class="editor-card">
@@ -368,7 +368,7 @@
         </div>
 
         <div class="action-area">
-            <div class="sync-info">● 단축키: [Space] 재생/정지 | [↑ ↓] 줄 이동 | [← →] 속도 조절</div>
+            <div class="sync-info">● 출력 조작: [Space] 재생/정지 | [↑ ↓] 줄 이동 | [← →] 속도 조절 | [휠] 대본 이동</div>
             <label class="take-mode" title="START 전에 선택 · 출력 중에는 변경할 수 없습니다."><input id="take-enabled" type="checkbox" role="switch"><span>Take 기록 <b id="take-mode-label">OFF</b></span></label>
             <button class="open-btn" onclick="startPrompter()">START</button>
         </div>
@@ -750,7 +750,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.013</title>
+    <title>VI MONITOR ${mon.id} — 1.6.014</title>
     <style>
         img { max-width:100%; height:auto; }
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
@@ -1103,7 +1103,27 @@ async function startPrompter() {
         document.body.addEventListener('lostpointercapture', finishDrag);
         window.addEventListener('blur', finishDrag);
 
-        
+        let wheelDelta = 0;
+        let wheelFrame = null;
+        document.body.addEventListener('wheel', event => {
+            if (drag || window.promptMaterialCovered || event.ctrlKey || !event.deltaY ||
+                Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
+                event.target.closest('#control-room, #slide-output, .script-stamp, button, input, select, textarea')) return;
+            event.preventDefault();
+            const unit = event.deltaMode === 1 ? parseFloat(getComputedStyle(el).lineHeight)
+                : event.deltaMode === 2 ? 1080 : 1920 / stage.getBoundingClientRect().width;
+            wheelDelta += event.deltaY * unit;
+            if (wheelFrame !== null) return;
+            wheelFrame = requestAnimationFrame(() => {
+                const delta = wheelDelta;
+                wheelDelta = 0;
+                wheelFrame = null;
+                if (!drag && !window.promptMaterialCovered && Number.isFinite(delta) && delta) {
+                    window.opener?.postMessage({cmd:'wheelScroll',val:delta},'*');
+                }
+            });
+        }, {passive:false});
+
         requestAnimationFrame(() => {
             if (caretAnchor) alignCaret(caretAnchor);
             else if (${startRatio} > 0) {
@@ -1115,9 +1135,9 @@ async function startPrompter() {
         });
 
         let lastScrollSync = 0;
-        function syncToMain(seek = false) {
+        function syncToMain(seek = false, force = false) {
             const now = performance.timeOrigin + performance.now();
-            if (window.opener && (seek || (isPositionLeader && now-lastScrollSync>=100))) {
+            if (window.opener && (seek || (isPositionLeader && (force || now-lastScrollSync>=100)))) {
                 lastScrollSync = now;
                 const scrollableHeight = el.offsetHeight;
                 let ratio = 0;
@@ -1177,7 +1197,7 @@ async function startPrompter() {
                 if(box){const seconds=Math.floor(Math.max(0,val.durationMs||0)/1000);const text=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');const label=val.takeEnabled?'기록':'경과';if(box.querySelector('b').textContent!==text)box.querySelector('b').textContent=text;if(box.querySelector('span').textContent!==label)box.querySelector('span').textContent=label;}
                 return;
             }
-            if(e.source===window.opener&&['playbackState','positionAnchor','dragPosition','syncCaret','updateStyle','stepUp','stepDown'].includes(cmd))wakeOutputLoop();
+            if(e.source===window.opener&&['playbackState','positionAnchor','wheelAnchor','dragPosition','syncCaret','updateStyle','stepUp','stepDown'].includes(cmd))wakeOutputLoop();
             if (cmd === 'samplePlayback' && e.source === window.opener && ${mon.id} === 1) {
                 if (playing && !drag) { pos=motion.position(); el.style.top=pos+'px'; }
                 captureTakePosition();
@@ -1224,8 +1244,15 @@ async function startPrompter() {
                 else { pos = motion.position(); el.style.top = pos+'px'; }
                 renderPlaybackController();
             }
-            if(cmd === 'positionAnchor' && val && !drag) {
-                if (motion.update(val)) { pos=motion.position(); el.style.top=pos+'px'; }
+            if ((cmd === 'positionAnchor' || cmd === 'wheelAnchor') && e.source === window.opener && val && !drag) {
+                if (motion.update(val)) {
+                    pos = motion.position();
+                    if (!window.promptMaterialCovered) el.style.top = pos + 'px';
+                    if (cmd === 'wheelAnchor') {
+                        caretAnchor = null;
+                        syncToMain(false, !playing);
+                    }
+                }
             }
             if(cmd === 'stepUp') {
                 if (playing) pos=motion.position();
@@ -1388,7 +1415,19 @@ document.addEventListener("keydown", (e) => {
 
 window.addEventListener("message", (e) => {
     if (childWindows.includes(e.source) && e.data && e.data.cmd) {
-        if (['slideTurn','slideStateRequest'].includes(e.data.cmd)) return;
+        if (['slideTurn','slideStateRequest','slideToggleOutput'].includes(e.data.cmd)) return;
+        if (e.data.cmd === 'wheelScroll') {
+            const delta = e.data.val;
+            if (!Number.isFinite(delta) || delta === 0) return;
+            const movement = Math.max(-2160, Math.min(2160, delta));
+            const anchor = playbackClock.seek(playbackClock.position() - movement);
+            if (takeRecordingEnabled) {
+                latestTakePoint = null;
+                takeRecorder.mark('wheelScroll', {delta:movement});
+            }
+            childWindows.filter(win=>!win.closed).forEach(win=>win.postMessage({cmd:'wheelAnchor',val:anchor},'*'));
+            return;
+        }
         if (e.data.cmd === 'sampledPlayback') {
             const request = playbackSample;
             if (request && e.source === request.director && e.data.val?.requestId === request.id) {

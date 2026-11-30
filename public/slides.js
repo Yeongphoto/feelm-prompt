@@ -9,11 +9,17 @@ function setupSlidesOutput(id,baseUrl) {
     box.append(image);
     const nativeHost=document.createElement('div');nativeHost.hidden=true;
     nativeHost.style.cssText=id===1?'width:100%;height:203px':'width:100%;height:100%';
-    box.append(nativeHost);let nativeFrame=null;
-    let previous,next,label;
+    box.append(nativeHost);let nativeFrame=null,displayedUrl='';
+    let previous,next,label,toggle;
     if(id===1) {
+        const header=document.createElement('div');
+        header.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:10px';
         const handle=document.createElement('div');handle.textContent='⠿ 강의 자료';
-        handle.style.cssText='padding:10px 14px;cursor:move;touch-action:none;font:13px sans-serif';box.prepend(handle);
+        handle.style.cssText='flex:1;padding:10px 14px;cursor:move;touch-action:none;font:13px sans-serif';
+        toggle=document.createElement('button');toggle.type='button';toggle.id='slide-output-toggle';toggle.hidden=true;
+        toggle.style.cssText='flex:none;padding:4px 8px;border:1px solid #526274;border-radius:6px;color:#e7edf5;background:#28333f;font:12px "Malgun Gothic",sans-serif;cursor:pointer';
+        toggle.onclick=()=>{toggle.blur();window.opener.postMessage({cmd:'slideToggleOutput'},'*');};
+        header.append(handle,toggle);box.prepend(header);
         let drag;
         handle.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();const r=box.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};handle.setPointerCapture(e.pointerId);};
         handle.onpointermove=e=>{if(!drag)return;box.style.left=Math.max(0,Math.min(innerWidth-box.offsetWidth,drag.left+e.clientX-drag.x))+'px';box.style.top=Math.max(0,Math.min(innerHeight-box.offsetHeight,drag.top+e.clientY-drag.y))+'px';box.style.right='auto';box.style.bottom='auto';};
@@ -31,15 +37,33 @@ function setupSlidesOutput(id,baseUrl) {
     document.body.append(box);
     addEventListener('message',e=>{
         if(e.source!==window.opener||e.data?.cmd!=='slideState')return;
-        const s=e.data.val;box.hidden=!s.url||(id!==1&&s.target!==id);
-        const covered=id!==1&&!box.hidden;
+        const s=e.data.val;
+        box.hidden=!s.url||(id!==1&&s.target!==id);
+        const covered=id!==1&&!box.hidden&&s.outputEnabled;
+        if(id!==1)box.style.visibility=covered?'':'hidden';
         if(window.promptMaterialCovered!==covered){window.promptMaterialCovered=covered;window.dispatchEvent(new Event('materialvisibility'));}
-        if(box.hidden){nativeFrame?.destroy();nativeFrame=null;image.removeAttribute('src');return;}
+        if(box.hidden||(!covered&&id!==1)){
+            if(box.hidden||displayedUrl!==s.url){
+                nativeFrame?.destroy();nativeFrame=null;
+                image.removeAttribute('src');displayedUrl='';
+            }
+            return;
+        }
+        displayedUrl=s.url;
         const native=s.kind==='pptx'||s.kind==='hwpx';image.hidden=native;image.style.display=native?'none':'block';nativeHost.hidden=!native;
         if(native)image.removeAttribute('src');
         if(native){nativeFrame ||= createMaterialFrame(nativeHost,baseUrl);nativeFrame.show(s).catch(error=>{nativeHost.title=error.message;});}
         else {nativeFrame?.destroy();nativeFrame=null;if(image.getAttribute('src')!==s.url)image.src=s.url;}
-        if(id===1){label.textContent=s.page+' / '+s.count+(s.busy?' · 준비 중':'');previous.disabled=s.busy||s.page<=1;next.disabled=s.busy||s.page>=s.count;box.title=s.name;}
+        if(id===1){
+            label.textContent=s.page+' / '+s.count+(s.busy?' · 준비 중':'');
+            previous.disabled=s.busy||s.page<=1;next.disabled=s.busy||s.page>=s.count;box.title=s.name;
+            toggle.hidden=!s.targetOpen;
+            toggle.textContent='모니터 '+s.target+' 자료 '+(s.outputEnabled?'ON':'OFF');
+            toggle.setAttribute('aria-label','모니터 '+s.target+' 자료 출력');
+            toggle.setAttribute('aria-pressed',String(s.outputEnabled));
+            toggle.style.background=s.outputEnabled?'#124452':'#28333f';
+            toggle.title=s.outputEnabled?'대본 보기':'자료 보기';
+        }
     });
     window.opener.postMessage({cmd:'slideStateRequest'},'*');
 }
@@ -55,10 +79,15 @@ function setupSlidesOutput(id,baseUrl) {
     byId('slide-file').accept='.pdf,.pptx,.hwpx';
     status.textContent=idleHint;
     let pdf=null,loading=null,page=0,count=0,url='',name='',busy=false,generation=0,kind='pdf',nativeFrame=null,nativeHost=null;
+    let outputEnabled=true;
     let libPromise;
     const base=new URL('vendor/pdfjs/',document.baseURI);
     function library(){return libPromise ||= import(new URL('pdf.mjs',base).href).then(lib=>{lib.GlobalWorkerOptions.workerSrc=new URL('pdf.worker.mjs',base).href;return lib;}).catch(e=>{libPromise=null;throw e;});}
-    function state(){return {page,count,url,name,busy,kind,target:Number(byId('slide-target').value)};}
+    function state(){
+        const target=Number(byId('slide-target').value);
+        const targetOpen=target!==0&&childWindows.some(win=>!win.closed&&win.name==='VI_MONITOR_'+target);
+        return {page,count,url,name,busy,kind,target,targetOpen,outputEnabled};
+    }
     function publish(){const s=state();childWindows.filter(w=>!w.closed).forEach(w=>w.postMessage({cmd:'slideState',val:s},'*'));preview.hidden=!url||kind!=='pdf';if(url&&kind==='pdf')preview.src=url;byId('slide-load').disabled=busy;}
     async function render(doc,number){
         const p=await doc.getPage(number),v=p.getViewport({scale:1});
@@ -110,11 +139,21 @@ function setupSlidesOutput(id,baseUrl) {
         catch(e){if(token===generation)status.textContent='페이지 표시 실패: '+e.message;return false;}
         finally{if(token===generation){busy=false;publish();}}
     }
-    function clear(){generation++;loading?.destroy().catch(()=>{});loading=null;pdf?.loadingTask.destroy().catch(()=>{});pdf=null;nativeFrame?.destroy();nativeFrame=null;nativeHost?.remove();nativeHost=null;kind='pdf';busy=false;page=count=0;name='';replaceUrl('');preview.removeAttribute('src');status.textContent=idleHint;}
+    function clear(){generation++;loading?.destroy().catch(()=>{});loading=null;pdf?.loadingTask.destroy().catch(()=>{});pdf=null;nativeFrame?.destroy();nativeFrame=null;nativeHost?.remove();nativeHost=null;kind='pdf';busy=false;page=count=0;name='';outputEnabled=true;replaceUrl('');preview.removeAttribute('src');status.textContent=idleHint;}
     byId('slide-load').onclick=()=>byId('slide-file').click();
     byId('slide-file').onchange=async e=>{await load(e.target.files[0]);e.target.value='';};
     byId('slide-clear').onclick=clear;
-    byId('slide-target').onchange=()=>{const target=Number(byId('slide-target').value);if(target){byId('useMon'+target).checked=true;if(childWindows.length&&!childWindows.some(w=>!w.closed&&w.name==='VI_MONITOR_'+target))status.textContent='선택한 모니터는 출력창을 닫고 START를 다시 눌러 활성화하세요.';}publish();};
-    addEventListener('message',e=>{if(!childWindows.includes(e.source))return;if(e.data?.cmd==='slideStateRequest')publish();if(e.data?.cmd==='slideTurn'&&e.source.name==='VI_MONITOR_1')turn(e.data.delta);});
+    byId('slide-target').onchange=()=>{const target=Number(byId('slide-target').value);outputEnabled=true;if(target){byId('useMon'+target).checked=true;if(childWindows.length&&!childWindows.some(w=>!w.closed&&w.name==='VI_MONITOR_'+target))status.textContent='선택한 모니터는 출력창을 닫고 START를 다시 눌러 활성화하세요.';}publish();};
+    addEventListener('message',event=>{
+        if(!childWindows.includes(event.source))return;
+        const command=event.data?.cmd;
+        if(command==='slideStateRequest')publish();
+        if(event.source.name!=='VI_MONITOR_1')return;
+        if(command==='slideTurn')turn(event.data.delta);
+        if(command==='slideToggleOutput'&&url&&state().targetOpen){
+            outputEnabled=!outputEnabled;
+            publish();
+        }
+    });
     window.slideMaterials={load,turn,clear,state,publish};
 })();
