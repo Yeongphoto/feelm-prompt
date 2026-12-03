@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>FEELM PROMPT</title>
+  <rect x="1" y="1" width="30" height="30" rx="7" fill="#111820"/>
+  <polygon points="7,8 15,8 15,11 10,11 10,14 14,14 14,17 10,17 10,24 7,24" fill="#36e7f2"/>
+  <polygon points="17,8 23,8 26,11 26,15 23,18 20,18 20,24 17,24" fill="#36e7f2"/>
+  <polygon points="20,11 22,11 23,12 23,14 22,15 20,15" fill="#111820"/>
+</svg>

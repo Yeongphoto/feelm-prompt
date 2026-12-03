@@ -1,10 +1,12 @@
-# INVIDE Teleprompter
+# FEELM PROMPT
+
+FEELM PROMPT는 웹과 Windows에서 사용할 수 있는 오픈소스 프롬프터입니다. [MIT 라이선스](LICENSE) · [Windows 다운로드](https://github.com/Yeongphoto/feelm-prompt/releases)
 
 1.6.014부터 모니터1의 작은 자료창에서 출력 모니터의 자료를 켜거나 끄고 페이지를 넘길 수 있습니다. 출력 대본 위의 마우스 휠은 재생·정지 상태를 유지하며 위치를 옮깁니다. 자료는 임시로 열리며 .prt에는 저장되지 않습니다. [사용 안내](Docs/PDF_강의자료.md)
 
 
 
-현재 버전은 **1.6.014**(내부 패키지 1.6.14)입니다. 속도는 -1~5, 0.5 단위이며 기존 속도 1의 이동량은 새 속도 2에 해당합니다. 0은 일시정지이고 Space/재생 버튼으로 0.5 재생을 시작합니다. 음수는 역재생입니다. 변경 내역은 [CHANGELOG.md](CHANGELOG.md), 버전 관리 규칙은 [AGENTS.md](AGENTS.md)를 참고하세요. `npm run version:sync`는 패키지 버전에서 화면 표시와 배포 파일명을 맞추며 앱 빌드와 운영 배포 전에 자동 실행됩니다.
+현재 소스 버전은 **1.6.015**(내부 패키지 1.6.15)입니다. 속도는 -1~5, 0.5 단위이며 기존 속도 1의 이동량은 새 속도 2에 해당합니다. 0은 일시정지이고 Space/재생 버튼으로 0.5 재생을 시작합니다. 음수는 역재생입니다. 변경 내역은 [CHANGELOG.md](CHANGELOG.md), 버전 관리 규칙은 [AGENTS.md](AGENTS.md)를 참고하세요. `npm run version:sync`는 패키지 버전에서 화면 표시와 배포 파일명을 맞추며 앱 빌드와 운영 배포 전에 자동 실행됩니다.
 
 출력창에서 마우스 왼쪽 버튼을 누르고 위아래로 드래그하면 대본을 밀어 이동할 수 있습니다. 텍스트 선택은 비활성화되고 모든 출력창에 같은 대본 위치가 적용됩니다. 화면 축소와 상하 반전도 반영하며, 재생 중에는 드래그하는 동안 잠시 멈췄다가 놓으면 이어서 재생합니다. 컨트롤러 버튼에서는 드래그를 시작하지 않습니다.
 
@@ -27,7 +29,7 @@
 
 상단 **업데이트 안내**에서 이번 버전의 변경 내용을 확인할 수 있습니다(1.6.003). 새 버전의 설명·다운로드 진행률·재시작 적용도 같은 창에서 제공합니다.
 
-1.6.002부터 **Setup으로 설치한 앱**은 공개 [배포 저장소](https://github.com/Yeongphoto/invide-teleprompter-releases/releases)의 새 버전을 자동 확인·다운로드합니다. 다운로드 후 상단 ‘재시작하여 업데이트’를 누르면 적용합니다. 출력창을 닫고 프로젝트를 저장해야 합니다. 포터블 ZIP은 수동 교체합니다. 소스 저장소는 비공개를 유지합니다. [릴리즈·관리 절차](Docs/GitHub_자동업데이트.md)를 참고하세요.
+1.6.015부터 **Setup으로 설치한 앱**은 이 저장소의 새 버전을 자동 확인·다운로드합니다. 1.6.014 이하의 설치형 앱은 새 저장소에 Setup이 게시되면 한 번 수동으로 설치하세요. 다운로드 후 상단 ‘재시작하여 업데이트’를 누르면 적용합니다. 포터블 ZIP은 수동으로 교체합니다. [릴리즈·관리 절차](Docs/GitHub_자동업데이트.md) · [이전 버전 다운로드](https://github.com/Yeongphoto/invide-teleprompter-releases/releases)
 
 ## 제작 기획
 
@@ -39,19 +41,19 @@ MONITOR 1~3을 선택하여 최대 세 화면에 출력합니다. MONITOR 1은 �
 
 편집기에서 커서를 놓으면 해당 텍스트가 두 출력창의 중앙 가이드선에 정렬됩니다. 글자 크기, 줄바꿈, 반전 설정에 관계없이 텍스트 위치를 기준으로 맞추며, 재생 중에 커서를 이동하면 해당 위치부터 재생을 이어갑니다.
 
-This repository contains the editable **1.6.003** teleprompter web source, its Windows Electron app, and the configuration for the existing Firebase Hosting project.
+This repository contains the teleprompter web source, the Windows Electron app, and the Firebase Hosting configuration.
 
 ## Files
 
 - `public/control-room.js` contains the shared director panel layout and take controls.
 - `public/take-recorder.js` manages take clocks, reading segments, checkpoints and exported records.
 
-- `public/index.html` is the source of truth. It is an exact copy of `D:\Coding\teleprompter\#원본\Tele 1.46.html` at import time. Edit this file for future changes.
+- `public/index.html` is the shared entry point for the web and desktop app.
 - `public/404.html` is the existing Firebase 404 page.
 - `firebase.json` serves the `public` directory.
 - `.firebaserc` selects the existing `invide-teleprompter` Firebase project.
 
-The old Hosting folder's `script_obfuscated.js` was generated from the readable 1.46 source and is not needed here. `desktop/` contains the Electron app shell; it loads the same `public/index.html`. Legacy installer files from `D:\Coding\teleprompter\bin` are not included.
+`desktop/` contains the Electron app shell and loads the shared web entry point.
 
 ## Work locally
 
@@ -105,8 +107,8 @@ MONITOR 1은 START 시 편집기가 있는 화면에 배치됩니다. MONITOR 2�
 
 빌드 결과는 `release/`에 생성됩니다.
 
-- `INVIDE-Teleprompter-1.6.003-x64-Setup.exe`: Windows 설치 프로그램
-- `INVIDE-Teleprompter-1.6.003-x64-Portable.zip`: 압축을 풀고 `INVIDE Teleprompter.exe`를 실행하는 설치 없는 프로그램
+- `FEELM-PROMPT-1.6.015-x64-Setup.exe`는 Windows 설치 프로그램입니다.
+- `FEELM-PROMPT-1.6.015-x64-Portable.zip`은 압축을 풀고 `FEELM PROMPT.exe`를 실행합니다.
 
 앱에는 HTML이 포함되어 인터넷 없이 실행할 수 있습니다. 웹 업데이트는 `npm run deploy`, 앱 업데이트는 다시 빌드한 실행 파일 배포로 반영합니다. 웹 주소를 Chrome에서 열면 Chrome의 권한 조건이 그대로 적용됩니다. 실행 파일은 현재 코드 서명 인증서 없이 빌드합니다.
 

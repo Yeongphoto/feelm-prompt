@@ -12,6 +12,8 @@ async function waitFor(predicate) {
 async function run({ app, editor, prompts, screen, dialog, output }) {
     const report = { ok: false, displays: screen.getAllDisplays().length };
     try {
+        assert.equal(app.getName(), 'FEELM PROMPT');
+        assert.match(await editor.webContents.executeJavaScript('document.title'), /^FEELM PROMPT /);
         const count = Math.min(3, report.displays);
         assert.equal(await editor.webContents.executeJavaScript("!takeRecordingEnabled && !document.getElementById('take-enabled').checked && document.getElementById('take-mode-label').textContent==='OFF'"),true);
         await editor.webContents.executeJavaScript(`(() => {

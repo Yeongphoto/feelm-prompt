@@ -11,6 +11,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      display_version: ${{ steps.build_assets.outputs.display_version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,10 +22,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Build Windows assets
+        id: build_assets
         shell: pwsh
         run: |
           $version = node -p "require('./package.json').version.split('.').map((p,i)=>i===2?p.padStart(3,'0'):p).join('.')"
           npm run build:desktop -- --config.directories.output="release/$version"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "display_version=$version" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v4
         with:
           name: windows-release
@@ -32,11 +37,26 @@ jobs:
             release/*/*-Setup.exe.blockmap
             release/*/*-Portable.zip
             release/*/latest.yml
-      - name: Prepare draft in public release repository
-        if: ${{ inputs.prepare_release }}
+  draft:
+    if: ${{ inputs.prepare_release && github.repository == 'Yeongphoto/feelm-prompt' && github.ref == 'refs/heads/main' }}
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: release/${{ needs.build.outputs.display_version }}
+      - name: Upload draft to this repository
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: |
-          if ($env:GH_TOKEN) { npm run release:github }
-          else { Write-Output "Assets are ready. Configure RELEASE_TOKEN to create a draft in the public release repository." }
+        run: npm run release:github

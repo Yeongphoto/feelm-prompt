@@ -2,8 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" type="image/svg+xml" href="feelm-prompt.svg">
 <link rel="stylesheet" href="app-updates.css">
-<title>INVIDE TELEPROMPT 1.6.014</title>
+<title>FEELM PROMPT 1.6.015</title>
 <style>
     .take-mode { display:inline-flex; align-items:center; gap:9px; margin-left:auto; margin-right:18px; color:#b9c5d0; font-size:13px; cursor:pointer; white-space:nowrap; }
     .take-mode input { accent-color:#00cddd; width:17px; height:17px; margin:0; cursor:pointer; }
@@ -15,7 +16,7 @@
     #app-updates[hidden] { display:none; }
     #app-updates button { font:inherit; color:var(--text-main); background:transparent; border:1px solid var(--border-color); border-radius:5px; padding:5px 8px; cursor:pointer; }
     #app-updates button:disabled { opacity:.45; cursor:default; }
-    /* 고급스러운 INVIDE 테마로 색상 및 그림자 변수 업데이트 */
+    /* 편집기 색상 및 그림자 */
     :root {
         --bg-color: #09090b;
         --card-bg: rgba(22, 22, 26, 0.65);
@@ -250,9 +251,9 @@
 
 <div id="editor-container">
     <header>
-        <h1>INVIDE <span style="font-weight: 300;">TELEPROMPT</span></h1>
+        <h1>FEELM <span style="font-weight: 300;">PROMPT</span></h1>
         <div id="app-updates" hidden><span role="status" aria-live="polite"></span><button type="button" data-details>업데이트 안내</button></div>
-        <span class="ver">Editor Ver 1.6.014</span>
+        <span class="ver">Editor Ver 1.6.015</span>
     </header>
 
     <div class="editor-card">
@@ -435,7 +436,7 @@ function exportTakeRecords() {
     const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = url; link.download = 'INVIDE-Takes-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json';
+    link.href = url; link.download = 'FEELM-PROMPT-Takes-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json';
     link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
@@ -750,7 +751,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.014</title>
+    <title>VI MONITOR ${mon.id} — 1.6.015</title>
     <style>
         img { max-width:100%; height:auto; }
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
@@ -1495,7 +1496,7 @@ window.addEventListener("message", (e) => {
 <dialog id="update-dialog" aria-labelledby="update-title">
     <div class="update-head">
         <div class="update-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></div>
-        <div><p class="update-eyebrow">INVIDE TELEPROMPTER</p><h2 id="update-title">업데이트 안내</h2></div>
+        <div><p class="update-eyebrow">FEELM PROMPT</p><h2 id="update-title">업데이트 안내</h2></div>
         <button class="update-close" type="button" aria-label="업데이트 안내 닫기" data-dismiss><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="update-body">

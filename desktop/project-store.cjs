@@ -6,8 +6,8 @@ const format = require('../public/project-format.js');
 function createProjectStore({ dialog, parent, initialPath = null }) {
     let currentPath = initialPath;
     let pendingOpen = null;
-    const saveFilters = [{ name: 'INVIDE 프로젝트', extensions: ['prt'] }];
-    const openFilters = [{ name: 'INVIDE 프로젝트', extensions: ['prt', 'invide'] }];
+    const saveFilters = [{ name: 'FEELM PROMPT 프로젝트', extensions: ['prt'] }];
+    const openFilters = [{ name: 'FEELM PROMPT 프로젝트', extensions: ['prt', 'invide'] }];
     async function save({ contents, saveAs = false, suggestedName = '제목 없음.prt' }) {
         if (Buffer.byteLength(contents, 'utf8') > format.MAX_BYTES) throw new Error('프로젝트 파일은 50MB 이하만 저장할 수 있습니다.');
         format.parse(contents);

@@ -1,11 +1,12 @@
 {
-  "name": "invide-teleprompter-hosting",
+  "name": "feelm-prompt",
+  "productName": "FEELM PROMPT",
   "private": true,
-  "version": "1.6.14",
-  "description": "INVIDE Teleprompter Firebase Hosting site",
+  "version": "1.6.15",
+  "description": "FEELM PROMPT for web and Windows",
   "main": "desktop/main.cjs",
   "author": "INVIDE",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "engines": {
     "node": ">=22.12.0"
   },
@@ -29,34 +30,35 @@
   },
   "build": {
     "appId": "com.invide.teleprompter",
-    "productName": "INVIDE Teleprompter",
     "directories": {
       "output": "release"
     },
     "files": [
       "desktop/**/*.cjs",
       "public/**/*",
-      "package.json"
+      "package.json",
+      "LICENSE"
     ],
     "win": {
       "target": [
         "nsis",
         "zip"
       ],
-      "signAndEditExecutable": false,
-      "artifactName": "INVIDE-Teleprompter-1.6.014-${arch}-Portable.${ext}"
+      "icon": "public/feelm-prompt.png",
+      "signExecutable": false,
+      "artifactName": "FEELM-PROMPT-1.6.015-${arch}-Portable.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "INVIDE-Teleprompter-1.6.014-${arch}-Setup.exe",
+      "artifactName": "FEELM-PROMPT-1.6.015-${arch}-Setup.exe",
       "include": "desktop/installer.nsh"
     },
     "publish": [
       {
         "provider": "github",
         "owner": "Yeongphoto",
-        "repo": "invide-teleprompter-releases",
+        "repo": "feelm-prompt",
         "releaseType": "release"
       }
     ]
@@ -75,6 +77,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Yeongphoto/invide-teleprompter.git"
+    "url": "https://github.com/Yeongphoto/feelm-prompt.git"
   }
 }

@@ -73,7 +73,7 @@
         statusLabel.dataset.state = dirty ? 'dirty' : 'saved';
         statusLabel.textContent = downloadSignature !== null && currentSignature === downloadSignature
             ? '다운로드 요청됨 · 파일 확인' : dirty ? '저장하지 않은 변경사항' : savedSignature === null ? '저장 전' : '저장됨';
-        document.title = 'INVIDE TELEPROMPT ' + document.querySelector('.ver').textContent.replace('Editor Ver ', '') + ' — ' + name + (dirty ? ' *' : '');
+        document.title = 'FEELM PROMPT ' + document.querySelector('.ver').textContent.replace('Editor Ver ', '') + ' — ' + name + (dirty ? ' *' : '');
     }
     function setBusy(value, label = '') {
         busy = value;
@@ -153,8 +153,8 @@
         createdAt = typeof project.createdAt === 'string' ? project.createdAt : new Date().toISOString();
         publishTakeState();
     }
-    const savePickerTypes = [{ description: 'INVIDE 프로젝트', accept: { 'application/json': ['.prt'] } }];
-    const openPickerTypes = [{ description: 'INVIDE 프로젝트', accept: { 'application/json': ['.prt','.invide'] } }];
+    const savePickerTypes = [{ description: 'FEELM PROMPT 프로젝트', accept: { 'application/json': ['.prt'] } }];
+    const openPickerTypes = [{ description: 'FEELM PROMPT 프로젝트', accept: { 'application/json': ['.prt','.invide'] } }];
     async function saveProject(saveAs = false) {
         if (busy) return false;
         setBusy(true, '저장 중…');

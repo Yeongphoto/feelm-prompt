@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, screen, dialog } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 const { orderDisplays, promptWindowOptions } = require('./display-layout.cjs');
 const { createProjectStore } = require('./project-store.cjs');
@@ -9,7 +10,11 @@ let updateTimer;
 let session = 0;
 const prompts = new Map();
 const smokeOutput = process.argv.find(arg => arg.startsWith('--smoke-test='))?.slice('--smoke-test='.length);
-if (smokeOutput) app.setPath('userData', path.join(path.dirname(smokeOutput), 'smoke-profile'));
+// Keep the profile used by earlier releases so Chromium can reopen saved Takes and panel layouts.
+const userDataPath = smokeOutput ? path.join(path.dirname(smokeOutput), 'smoke-profile')
+    : path.join(app.getPath('appData'), 'invide-teleprompter-hosting');
+fs.mkdirSync(userDataPath, { recursive: true });
+app.setPath('userData', userDataPath);
 const projectStore = createProjectStore({ dialog, parent: () => editor });
 
 function closeSession(sessionId) {
@@ -34,6 +39,7 @@ function createEditor() {
     editor = new BrowserWindow({
         width: 1440, height: 960, minWidth: 900, minHeight: 600,
         show: !smokeOutput,
+        icon: path.join(__dirname, '..', 'public', 'feelm-prompt.png'),
         backgroundColor: '#09090b',
         webPreferences: {
             preload: path.join(__dirname, 'preload.cjs'),
@@ -89,7 +95,7 @@ function createEditor() {
     if (!smokeOutput) loaded.then(() => {
         if (updates) return;
         const installed = app.isPackaged && process.platform === 'win32'
-            && require('node:fs').existsSync(path.join(process.resourcesPath, 'invide-installed'));
+            && fs.existsSync(path.join(process.resourcesPath, 'invide-installed'));
         updates = require('./updates.cjs').createUpdates({
             enabled: installed,
             updater: installed ? require('electron-updater').autoUpdater : null,

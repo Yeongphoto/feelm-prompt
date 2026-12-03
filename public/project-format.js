@@ -3,7 +3,7 @@
     const VERSION = 1;
     const MAX_BYTES = 50 * 1024 * 1024;
     function validate(project) {
-        const fail = () => { throw new Error('올바른 INVIDE 프로젝트 파일이 아닙니다.'); };
+        const fail = () => { throw new Error('올바른 FEELM PROMPT 프로젝트 파일이 아닙니다.'); };
         const object = value => value && typeof value === 'object' && !Array.isArray(value);
         const number = (value, min, max = Number.MAX_SAFE_INTEGER) => Number.isFinite(value) && value >= min && value <= max;
         const integer = (value, min = 0) => Number.isSafeInteger(value) && value >= min;
@@ -75,7 +75,7 @@
         if (typeof text !== 'string' || text.length > MAX_BYTES) throw new Error('프로젝트 파일은 50MB 이하만 불러올 수 있습니다.');
         let project;
         try { project = JSON.parse(text.replace(/^\uFEFF/, '')); }
-        catch (_) { throw new Error('파일 내용을 읽을 수 없습니다. INVIDE 프로젝트 파일을 선택하세요.'); }
+        catch (_) { throw new Error('파일 내용을 읽을 수 없습니다. FEELM PROMPT 프로젝트 파일을 선택하세요.'); }
         return validate(project);
     }
     function stringify(project) {
