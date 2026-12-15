@@ -86,6 +86,12 @@ async function run({ editor, prompts, mobile, output, report }) {
         mobileSize(844,390);
         await viewer.loadURL(mobile.url);
         await until('pairing', () => edit("document.getElementById('mobile-count').textContent==='1대 연결'"));
+        assert.equal(await edit(`(() => {
+            const button = document.getElementById('mobile-open');
+            const count = button.querySelector('#mobile-count');
+            return button.classList.contains('active') && count.offsetWidth > 0 &&
+                button.scrollWidth <= button.clientWidth && button.scrollHeight <= button.clientHeight;
+        })()`), true);
         assert.equal(await view("typeof window.teleprompterDesktop"), 'undefined');
         await until('standby', () => view("document.getElementById('status').textContent.includes('연결됨')"));
         await save(viewer, 'standby');

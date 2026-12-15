@@ -44,8 +44,17 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         })()`);
         assert.ok(Object.values(layout).every(Boolean),JSON.stringify(layout));
         const originalBounds=editor.getBounds();
-        editor.setSize(900,960);
+        editor.setSize(900,600);
         await editor.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+        assert.equal(await editor.webContents.executeJavaScript(`(() => {
+            const button = document.querySelector('.monitor-settings-grid + #mobile-open');
+            const rect = button.getBoundingClientRect();
+            const monitors = button.previousElementSibling.getBoundingClientRect();
+            return document.querySelectorAll('#mobile-open').length === 1 && rect.height > 0 &&
+                rect.top >= monitors.bottom && Math.abs(rect.width - monitors.width) < 1 &&
+                rect.bottom <= document.getElementById('slide-materials').getBoundingClientRect().top &&
+                rect.bottom <= document.querySelector('.sidebar-scroll').getBoundingClientRect().bottom;
+        })()`), true);
         assert.equal(await editor.webContents.executeJavaScript(`(() => {
             const toolbar=document.querySelector('.toolbar');const rows=[...toolbar.querySelectorAll('.tool-group')].map(el=>el.getBoundingClientRect().top);
             const last=document.getElementById('globalMargin');toolbar.scrollLeft=toolbar.scrollWidth;
@@ -112,6 +121,8 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         web = new BrowserWindow({ show: false, width: 1440, height: 960, webPreferences: { contextIsolation: true, sandbox: true } });
         await web.loadFile(path.join(__dirname, '..', 'public', 'index.html'));
         const webEdit = code => web.webContents.executeJavaScript(code);
+        assert.equal(await webEdit("document.getElementById('mobile-open').offsetHeight"), 0);
+        report.mobileButtonBelowMonitorsInDesktopOnly = true;
         const settle = () => webEdit('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
         const panelBounds = `(() => {
             const box = selector => document.querySelector(selector).getBoundingClientRect();

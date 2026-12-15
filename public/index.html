@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="feelm-prompt.svg">
 <link rel="stylesheet" href="app-updates.css">
 <link rel="stylesheet" href="mobile-output.css">
-<title>FEELM PROMPT 1.6.020</title>
+<title>FEELM PROMPT 1.6.021</title>
 <style id="script-layout">
     .prompt-text {
         position: relative;
@@ -234,14 +234,8 @@
 <div id="editor-container">
     <header>
         <h1>FEELM <span style="font-weight: 300;">PROMPT</span></h1>
-        <button id="mobile-open" hidden type="button" aria-haspopup="dialog">
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                <rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18.5h4"/>
-            </svg>
-            모바일 화면<span id="mobile-count" hidden></span>
-        </button>
         <div id="app-updates" hidden><span role="status" aria-live="polite"></span><button type="button" data-details>업데이트 안내</button></div>
-        <span class="ver">Editor Ver 1.6.020</span>
+        <span class="ver">Editor Ver 1.6.021</span>
     </header>
 
     <div class="editor-card">
@@ -373,6 +367,12 @@
                             </label>
                         </div>
                     </div>
+                    <button id="mobile-open" hidden type="button" aria-haspopup="dialog" aria-controls="mobile-dialog">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18.5h4"/>
+                        </svg>
+                        모바일 연결<span id="mobile-count" hidden></span>
+                    </button>
                 </section>
 
                 <section id="slide-materials" aria-labelledby="slide-heading">
@@ -803,7 +803,7 @@ async function startPrompter() {
 <!doctype html>
 <html lang="ko">
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.020</title>
+    <title>VI MONITOR ${mon.id} — 1.6.021</title>
     <style>
         ${document.getElementById('script-layout').textContent}
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
