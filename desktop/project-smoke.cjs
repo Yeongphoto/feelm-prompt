@@ -113,8 +113,32 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         await web.loadFile(path.join(__dirname, '..', 'public', 'index.html'));
         const webEdit = code => web.webContents.executeJavaScript(code);
         const settle = () => webEdit('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
-        web.setContentSize(900, 560);
-        await settle();
+        const panelBounds = `(() => {
+            const box = selector => document.querySelector(selector).getBoundingClientRect();
+            const view = box('.editor-viewport'), panel = box('.editor-sidebar'), frame = box('.editor-frame');
+            const start = box('.open-btn'), take = box('.take-mode'), list = document.querySelector('.sidebar-scroll');
+            const scrollEnd = box('.sidebar-scroll').bottom;
+            return {
+                width:Math.round(frame.width),
+                adjacent:panel.width>0 && panel.left>=view.right && Math.abs(view.bottom-panel.bottom)<1,
+                actions: start.bottom<=innerHeight && start.right<=innerWidth && start.width>0 && take.width>0 &&
+                    take.top>=scrollEnd && take.bottom<=innerHeight,
+                fits:list.scrollWidth<=list.clientWidth+1, overflow:list.scrollHeight-list.clientHeight
+            };
+        })()`;
+        for (const [width,height,minimum] of [[1920,1080,1480],[1366,729,950],[900,560,570]]) {
+            web.setContentSize(width, height);
+            await settle();
+            const bounds = await webEdit(panelBounds);
+            assert.ok(bounds.adjacent && bounds.actions && bounds.fits && bounds.width>=minimum, JSON.stringify(bounds));
+            if(width===900) {
+                assert.ok(bounds.overflow>0);
+                await webEdit("document.querySelector('.sidebar-scroll').scrollTop=1000");
+                assert.deepEqual(await webEdit(panelBounds),bounds);
+                await webEdit("document.querySelector('.sidebar-scroll').scrollTop=0");
+            }
+        }
+        report.editorRightPanelAndPinnedStart = true;
         await webEdit(`(() => {
             const input = document.getElementById('scriptInput');
             input.innerHTML = Array.from({length:240}, (_,i) => '<div>테스트 ' + i + ' 번째 줄입니다.</div>').join('');
@@ -141,6 +165,8 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         await settle();
         const expanded = await webEdit(checkLine);
         assert.ok(expanded.centered && expanded.fits && expanded.height > compact.height);
+        const expandedPanel = await webEdit(panelBounds);
+        assert.ok(!expandedPanel.adjacent && expandedPanel.actions);
         assert.equal(compact.textHeight, expanded.textHeight);
         await webEdit("document.getElementById('editor-expand').click()");
         web.setContentSize(1440, 920);
@@ -149,6 +175,7 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         assert.ok(large.centered && large.fits && large.textHeight === compact.textHeight);
         report.editorResizeAndScrolledLine = true;
         assert.equal(await web.webContents.executeJavaScript(`slideMaterials.load(new File([${JSON.stringify(require('./slides-smoke.cjs').fixture())}],'web.pdf'))`),true);
+        assert.equal(await webEdit("!document.getElementById('slide-clear').hidden && document.getElementById('slide-preview').offsetHeight===54"), true);
         assert.equal(await web.webContents.executeJavaScript('slideMaterials.turn(1)'),true);
         await web.webContents.executeJavaScript('slideMaterials.clear()');
         report.pdfWithoutDesktopPreload=true;
@@ -156,9 +183,21 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
             const bytes=require('./material-fixtures.cjs')[kind];
             assert.equal(await web.webContents.executeJavaScript(`slideMaterials.load(new File([Uint8Array.from(atob(${JSON.stringify(bytes)}),c=>c.charCodeAt(0))],'web.${kind}'))`),true);
             assert.equal(await web.webContents.executeJavaScript('slideMaterials.state().count'),2);
+            await webEdit("window.editorPreview=document.querySelector('.slide-summary iframe'); document.getElementById('editor-expand').click()");
+            await settle();
+            await webEdit("document.getElementById('editor-expand').click()");
+            await settle();
+            assert.equal(await webEdit(`(() => {
+                const preview = document.querySelector('.slide-summary iframe');
+                return preview === window.editorPreview && preview.offsetWidth===96 && preview.offsetHeight===54 &&
+                    document.getElementById('slide-preview').offsetHeight===0 &&
+                    !document.getElementById('slide-clear').hidden && slideMaterials.state().page===1;
+            })()`),true);
             await web.webContents.executeJavaScript('slideMaterials.turn(1)');
-            await web.webContents.executeJavaScript('slideMaterials.clear()');
+            await webEdit("document.getElementById('slide-clear').click();delete window.editorPreview");
+            assert.equal(await webEdit("document.getElementById('slide-clear').hidden && !document.querySelector('.slide-summary iframe')"),true);
         }
+        report.editorMaterialPreviewSurvivesExpansion=true;
         report.directMaterialsWithoutDesktopPreload=true;
         await web.webContents.executeJavaScript(`(() => {
             window.fileText=${JSON.stringify(original)};

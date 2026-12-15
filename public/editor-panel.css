@@ -1,0 +1,256 @@
+/* Only the settings list scrolls. The script and START stay in place. */
+.editor-sidebar {
+    --panel-inset: clamp(12px, 1vw, 20px);
+    --panel-line: #30343d;
+    --panel-muted: #a6afbe;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: #171a20;
+    border-left: 1px solid var(--panel-line);
+    color: #e6eaf1;
+    font: 13px/1.45 "Malgun Gothic", sans-serif;
+}
+.editor-sidebar [hidden] { display: none !important; }
+.sidebar-scroll {
+    flex: 1;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    scrollbar-color: #414650 transparent;
+    overscroll-behavior: contain;
+    padding: 0 var(--panel-inset);
+}
+.sidebar-scroll section { padding: 18px 0; }
+.sidebar-scroll section + section { border-top: 1px solid var(--panel-line); }
+.editor-sidebar h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    font-size: 14px;
+    line-height: 22px;
+}
+.sidebar-scroll svg {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+}
+.editor-sidebar h2 > svg { width: 18px; height: 18px; color: var(--accent-color); }
+.editor-sidebar button, .editor-sidebar select, .editor-sidebar label { cursor: pointer; }
+.editor-sidebar :focus-visible { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.monitor-settings-grid { display: grid; gap: 6px; }
+.monitor-row {
+    display: grid;
+    grid-template-columns: 1fr 49px 49px;
+    align-items: center;
+    gap: 5px;
+    min-height: 34px;
+}
+.monitor-enable, .take-mode {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 100%;
+    white-space: nowrap;
+    font-weight: 600;
+}
+.monitor-enable { font: 600 12px Arial, sans-serif; color: var(--panel-muted); }
+.monitor-enable:has(:checked) { color: #fff; }
+.director-label {
+    grid-column: 2 / -1;
+    justify-self: end;
+    padding: 3px 10px;
+    border-radius: 5px;
+    font-size: 11px;
+    background: #20373e;
+    color: #87eaf5;
+}
+.editor-sidebar .panel-switch {
+    appearance: none;
+    flex: none;
+    width: 30px;
+    height: 17px;
+    border-radius: 12px;
+    background: #484e59;
+    margin: 0;
+    cursor: pointer;
+}
+.panel-switch::before {
+    content: "";
+    display: block;
+    margin: 3px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #e4e9ef;
+    transition: transform .15s ease;
+}
+.editor-sidebar .panel-switch:checked { background: var(--accent-color); }
+.panel-switch:checked::before { background: #09232b; transform: translateX(13px); }
+.mirror-choice {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 28px;
+    border: 1px solid #393f49;
+    border-radius: 6px;
+    color: #adb6c2;
+    font-size: 11px;
+    white-space: nowrap;
+}
+.mirror-choice svg { width: 13px; height: 13px; }
+.mirror-choice input[type="checkbox"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+.mirror-choice:hover { border-color: #768392; color: white; }
+.mirror-choice:has(:checked) { background: #10363e; color: #58edff; border-color: #148b9c; }
+.mirror-choice:has(:focus-visible) { outline: 2px solid var(--accent-color); }
+
+#slide-clear {
+    margin-left: auto;
+    display: grid;
+    place-items: center;
+    border: none;
+    background: transparent;
+    color: var(--panel-muted);
+    padding: 3px;
+}
+#slide-clear:hover { color: white; }
+#slide-load {
+    width: 100%;
+    height: 39px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    background: #20252d;
+    color: #e3eaf3;
+    border: 1px dashed #505968;
+    border-radius: 7px;
+    font: inherit;
+}
+#slide-load:disabled { opacity: .6; cursor: wait; }
+#slide-load:hover, #slide-target:hover { border-color: #768392; color: white; }
+.slide-summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--panel-muted);
+    font-size: 12px;
+    margin: 8px 0 14px;
+    overflow-wrap: anywhere;
+}
+.slide-summary > img, .slide-summary > div {
+    flex: none;
+    width: 96px;
+    height: 54px;
+    object-fit: contain;
+    background: #000;
+    border-radius: 4px;
+    overflow: hidden;
+}
+.slide-summary > div { order: -1; }
+.slide-destination { display: flex; align-items: center; justify-content: space-between; }
+#slide-target {
+    border: 1px solid #393f49;
+    background: #21262e;
+    color: #e3eaf3;
+    border-radius: 6px;
+    height: 31px;
+    min-width: 55%;
+    padding: 0 6px;
+    font: 12px "Malgun Gothic", sans-serif;
+}
+.slide-note { font-size: 11px; margin: 9px 0 0; color: #939eaf; word-break: keep-all; }
+.shortcut-list { display: grid; gap: 9px; }
+.shortcut-list div {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--panel-muted);
+    white-space: nowrap;
+}
+.shortcut-list kbd {
+    min-width: 14px;
+    padding: 1px 4px;
+    text-align: center;
+    line-height: 18px;
+    font-family: inherit;
+    color: #ced6e1;
+    background: #242932;
+    border-radius: 4px;
+    border: 1px solid #363c47;
+}
+.shortcut-list kbd:first-child { margin-left: auto; }
+.action-area {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px var(--panel-inset);
+    border-top: 1px solid var(--panel-line);
+}
+.take-mode b { color: #98a4b4; font: 600 12px Arial, sans-serif; }
+.take-mode .panel-switch { margin-left: auto; }
+.take-mode:has(:checked) b { color: var(--accent-color); }
+.take-mode:has(:disabled) { opacity: .6; cursor: default; }
+.open-btn {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    height: 48px;
+    background: var(--accent-color);
+    color: #06171d;
+    border: none;
+    border-radius: 8px;
+    font: bold 16px Arial, sans-serif;
+}
+.open-btn svg { width: 15px; height: 15px; fill: currentColor; }
+.open-btn:hover { background: #55efff; }
+.open-btn:active { background: #08c5df; }
+
+/* In the enlarged editor, keep the recording switch and START next to the file row. */
+#editor-container.expanded > header, .expanded .sidebar-scroll { display: none; }
+.expanded .editor-card { grid-template-columns: minmax(0, 1fr) auto; }
+.expanded .editor-sidebar { display: contents; }
+.expanded .project-bar { grid-column: 1; }
+.expanded .editor-viewport { grid-column: 1 / -1; }
+.expanded .action-area {
+    grid-column: 2;
+    grid-row: 1;
+    flex-direction: row;
+    align-items: center;
+    border: 0;
+    border-bottom: 1px solid var(--border-color);
+    padding: 0 12px;
+}
+.expanded .open-btn { height: 34px; padding: 0 16px; font-size: 14px; }
+@media (max-height: 860px) {
+    .sidebar-scroll section { padding: 12px 0; }
+    .editor-sidebar h2 { margin-bottom: 8px; }
+    .monitor-settings-grid { gap: 3px; }
+    .slide-summary { margin: 6px 0 9px; }
+    .shortcut-list { gap: 5px; }
+    .action-area { gap: 10px; padding-block: 12px; }
+    .open-btn { height: 40px; }
+}
+@media (max-height: 790px) {
+    .shortcut-list { grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+    .shortcut-list div { font-size: 11px; gap: 2px; }
+    .shortcut-list kbd { padding: 0 2px; min-width: 12px; }
+}

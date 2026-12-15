@@ -5,7 +5,9 @@ async function run({ editor, output, report }) {
     const parts=require('../package.json').version.split('.').map(Number);
     parts[2]++;const futureVersion=parts.join('.');
     await editor.webContents.executeJavaScript("document.querySelector('#app-updates [data-details]').click();new Promise(resolve=>setTimeout(resolve,250))");
-    assert.equal(await editor.webContents.executeJavaScript("document.getElementById('update-dialog').open&&document.querySelectorAll('#update-notes li').length===4"),true);
+    assert.equal(await editor.webContents.executeJavaScript("document.getElementById('update-dialog').open"),true);
+    const visibleNotes = await editor.webContents.executeJavaScript("Array.from(document.querySelectorAll('#update-notes li'), item => item.textContent)");
+    assert.deepEqual(visibleNotes, require('../public/update-notes.json').changes);
     await editor.webContents.capturePage().then(image=>fs.writeFileSync(path.join(path.dirname(output),'desktop-smoke-update-current.png'),image.toPNG()));
     editor.webContents.send('teleprompter:update-state',{phase:'downloading',version:futureVersion,percent:67,
         releaseNotes:'<p>읽기 편의 개선</p><ul><li>대본을 더 편하게 읽을 수 있습니다.</li></ul><script>window.releaseInjected=1</script>'});

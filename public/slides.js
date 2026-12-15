@@ -69,15 +69,8 @@ function setupSlidesOutput(id,baseUrl) {
 }
 
 (() => {
-    const section=document.createElement('section');section.id='slide-materials';
-    section.style.cssText='display:flex;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid #333;flex-wrap:wrap;font-size:12px';
-    section.innerHTML='<strong>강의 자료</strong><button type="button" class="tool-btn" id="slide-load">PDF 불러오기</button><input id="slide-file" type="file" accept=".pdf,application/pdf" hidden><img id="slide-preview" alt="자료 미리보기" hidden style="width:96px;height:54px;object-fit:contain;background:#000"><label>자료 출력 <select id="slide-target"><option value="0">미리보기만</option><option value="2">MONITOR 2</option><option value="3">MONITOR 3</option></select></label><button type="button" class="tool-btn" id="slide-clear">자료 닫기</button><span id="slide-status" role="status">PDF 지원 · 자료는 .prt에 저장되지 않습니다.</span>';
-    document.querySelector('.action-area').before(section);
     const byId=id=>document.getElementById(id),status=byId('slide-status'),preview=byId('slide-preview');
-    const idleHint='PDF · PPTX · HWPX 직접 보기 · .prt 저장 제외';
-    byId('slide-load').textContent='자료 불러오기';
-    byId('slide-file').accept='.pdf,.pptx,.hwpx';
-    status.textContent=idleHint;
+    const idleHint=status.textContent;
     let pdf=null,loading=null,page=0,count=0,url='',name='',busy=false,generation=0,kind='pdf',nativeFrame=null,nativeHost=null;
     let outputEnabled=true;
     let libPromise;
@@ -88,7 +81,14 @@ function setupSlidesOutput(id,baseUrl) {
         const targetOpen=target!==0&&childWindows.some(win=>!win.closed&&win.name==='VI_MONITOR_'+target);
         return {page,count,url,name,busy,kind,target,targetOpen,outputEnabled};
     }
-    function publish(){const s=state();childWindows.filter(w=>!w.closed).forEach(w=>w.postMessage({cmd:'slideState',val:s},'*'));preview.hidden=!url||kind!=='pdf';if(url&&kind==='pdf')preview.src=url;byId('slide-load').disabled=busy;}
+    function publish(){
+        const s=state();
+        childWindows.filter(w=>!w.closed).forEach(w=>w.postMessage({cmd:'slideState',val:s},'*'));
+        preview.hidden=!url||kind!=='pdf';
+        if(!preview.hidden && preview.src!==url)preview.src=url;
+        byId('slide-load').disabled=busy;
+        byId('slide-clear').hidden=!url&&!busy&&status.textContent===idleHint;
+    }
     async function render(doc,number){
         const p=await doc.getPage(number),v=p.getViewport({scale:1});
         const viewport=p.getViewport({scale:Math.min(1920/v.width,1080/v.height)});
@@ -110,13 +110,13 @@ function setupSlidesOutput(id,baseUrl) {
             if(nextKind!=='pdf'){
                 candidateUrl=URL.createObjectURL(file);
                 candidateHost=document.createElement('div');candidateHost.style.cssText='width:96px;height:54px;position:fixed;left:-10000px;top:0;overflow:hidden';
-                section.append(candidateHost);candidateFrame=createMaterialFrame(candidateHost,document.baseURI);
+                preview.after(candidateHost);candidateFrame=createMaterialFrame(candidateHost,document.baseURI);
                 const total=await candidateFrame.show({url:candidateUrl,kind:nextKind,page:1});
                 if(token!==generation){candidateFrame.destroy();candidateHost.remove();URL.revokeObjectURL(candidateUrl);return false;}
                 await pdf?.loadingTask.destroy();pdf=null;nativeFrame?.destroy();nativeHost?.remove();
-                nativeFrame=candidateFrame;nativeHost=candidateHost;nativeHost.style.cssText='width:96px;height:54px;overflow:hidden';
+                nativeFrame=candidateFrame;nativeHost=candidateHost;nativeHost.removeAttribute('style');
                 kind=nextKind;page=1;count=total;name=file.name;busy=false;replaceUrl(candidateUrl);
-                status.textContent=name+' · '+count+'페이지 · 직접 보기 (일부 서식은 원본과 다를 수 있음)';return true;
+                status.textContent=name+' · '+count+'페이지 (일부 서식 차이 가능)';return true;
             }
             const bytes=new Uint8Array(await file.arrayBuffer());
             const lib=await library();if(token!==generation)return false;
@@ -126,7 +126,7 @@ function setupSlidesOutput(id,baseUrl) {
             candidate=await loading.promise;const next=await render(candidate,1);
             if(token!==generation){URL.revokeObjectURL(next);await candidate.loadingTask.destroy();return false;}
             const old=pdf;pdf=candidate;nativeFrame?.destroy();nativeFrame=null;nativeHost?.remove();nativeHost=null;kind='pdf';page=1;count=pdf.numPages;name=file.name;busy=false;replaceUrl(next);await old?.loadingTask.destroy();
-            status.textContent=name+' · '+count+'페이지 · 모니터1에서 넘길 수 있습니다. (.prt 저장 제외)';return true;
+            status.textContent=name+' · '+count+'페이지';return true;
         }catch(e){candidateFrame?.destroy();candidateHost?.remove();if(candidateUrl)URL.revokeObjectURL(candidateUrl);await task?.destroy().catch(()=>{});if(token===generation){status.textContent='자료 불러오기 실패 · '+e.message;}return false;}
         finally{if(token===generation){busy=false;loading=null;publish();}}
     }
@@ -139,7 +139,7 @@ function setupSlidesOutput(id,baseUrl) {
         catch(e){if(token===generation)status.textContent='페이지 표시 실패: '+e.message;return false;}
         finally{if(token===generation){busy=false;publish();}}
     }
-    function clear(){generation++;loading?.destroy().catch(()=>{});loading=null;pdf?.loadingTask.destroy().catch(()=>{});pdf=null;nativeFrame?.destroy();nativeFrame=null;nativeHost?.remove();nativeHost=null;kind='pdf';busy=false;page=count=0;name='';outputEnabled=true;replaceUrl('');preview.removeAttribute('src');status.textContent=idleHint;}
+    function clear(){generation++;loading?.destroy().catch(()=>{});loading=null;pdf?.loadingTask.destroy().catch(()=>{});pdf=null;nativeFrame?.destroy();nativeFrame=null;nativeHost?.remove();nativeHost=null;kind='pdf';busy=false;page=count=0;name='';outputEnabled=true;status.textContent=idleHint;replaceUrl('');preview.removeAttribute('src');}
     byId('slide-load').onclick=()=>byId('slide-file').click();
     byId('slide-file').onchange=async e=>{await load(e.target.files[0]);e.target.value='';};
     byId('slide-clear').onclick=clear;

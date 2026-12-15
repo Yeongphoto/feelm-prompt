@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="feelm-prompt.svg">
 <link rel="stylesheet" href="app-updates.css">
 <link rel="stylesheet" href="mobile-output.css">
-<title>FEELM PROMPT 1.6.019</title>
+<title>FEELM PROMPT 1.6.020</title>
 <style id="script-layout">
     .prompt-text {
         position: relative;
@@ -29,11 +29,6 @@
     }
 </style>
 <style>
-    .take-mode { display:inline-flex; align-items:center; gap:9px; margin-left:auto; margin-right:18px; color:#b9c5d0; font-size:13px; cursor:pointer; white-space:nowrap; }
-    .take-mode input { accent-color:#00cddd; width:17px; height:17px; margin:0; cursor:pointer; }
-    .take-mode b { display:inline-block; min-width:26px; margin-left:6px; color:#00d9ed; font-size:12px; }
-    .take-mode:has(input:disabled) { opacity:.55; cursor:default; }
-    .take-mode:has(input:not(:checked)) b { color:#8d9ca9; }
     img { max-width:100%; height:auto; }
     #app-updates { font-size:12px; display:flex; align-items:center; gap:8px; margin-left:auto; margin-right:16px; }
     #app-updates[hidden] { display:none; }
@@ -66,7 +61,8 @@
 
     #editor-container {
         width: 100%;
-        max-width: 1500px;
+        min-width: 0;
+        max-width: calc(177.78vh + 64px);
         display: flex;
         flex-direction: column;
         gap: 12px;
@@ -92,12 +88,15 @@
         border: 1px solid var(--border-color);
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
         border-radius: 12px;
-        display: flex;
-        flex-direction: column;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(248px, 19vw, 320px);
+        grid-template-rows: auto auto minmax(0, 1fr);
         flex: 1;
         min-height: 0;
         overflow: hidden;
     }
+
+    .project-bar, .editor-tools { grid-column: 1 / -1; }
 
     .editor-tools {
         display: flex;
@@ -115,8 +114,8 @@
         align-items: center;
     }
 
-    .toolbar::-webkit-scrollbar { height: 6px; }
-    .toolbar::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
+    .toolbar::-webkit-scrollbar, .project-bar::-webkit-scrollbar { height: 6px; }
+    .toolbar::-webkit-scrollbar-thumb, .project-bar::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
 
     .tool-group { display: flex; align-items: center; gap: 8px; flex-shrink:0; }
     .divider { width: 1px; height: 20px; background: #444; flex-shrink:0; }
@@ -163,10 +162,7 @@
     }
     #editor-expand { padding:6px; border:0; }
     #editor-expand svg { width:18px; height:18px; stroke:currentColor; stroke-width:1.8; fill:none; }
-    #editor-expand[aria-pressed="false"] .shrink, #editor-expand[aria-pressed="true"] .expand,
-    #editor-container.expanded > header, #editor-container.expanded .monitor-settings-grid,
-    #editor-container.expanded #slide-materials { display:none !important; }
-    #editor-container.expanded .action-area { border:0; padding-top:0; }
+    #editor-expand[aria-pressed="false"] .shrink, #editor-expand[aria-pressed="true"] .expand { display:none; }
     .editor-viewport {
         flex: 1;
         position:relative; min-height:0; overflow:clip;
@@ -198,72 +194,6 @@
     .editor-page { width:1920px; }
     #scriptInput { outline:none; cursor:text; caret-color:var(--accent-color); }
 
-    /* 하단 바 글래스모피즘 적용 */
-    .bottom-bar {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        background: var(--card-bg);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
-        padding: 12px 16px;
-        border-radius: 12px;
-        border: 1px solid var(--border-color);
-    }
-
-    .monitor-settings-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: 12px;
-    }
-
-    .mon-panel {
-        background: rgba(20, 20, 25, 0.5);
-        padding: 10px 12px;
-        border-radius: 8px;
-        border: 1px solid rgba(255, 255, 255, 0.05);
-        box-shadow: inset 0 2px 10px rgba(0,0,0,0.1);
-    }
-
-    .mon-header {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 6px;
-    }
-
-    .mon-header strong { font-size: 14px; color: var(--accent-color); }
-
-    .mon-options { display: flex; gap: 15px; }
-    .mon-options label { font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px; color: var(--text-dim); }
-
-    .action-area {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        border-top: 1px solid rgba(255, 255, 255, 0.05);
-        padding-top: 8px;
-    }
-
-    /* START 버튼 네온 글로우 효과 및 트랜지션 */
-    .open-btn {
-        background: var(--accent-color); color: #000; border: none; padding: 12px 40px;
-        border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px;
-        box-shadow: var(--glow-shadow);
-        transition: all 0.2s ease;
-    }
-    .open-btn:hover { background: #00f2ff; box-shadow: 0 6px 24px rgba(0, 242, 255, 0.3); transform: translateY(-2px); }
-    
-    .action-btn {
-        background: rgba(255, 255, 255, 0.05); color: #fff; border: 1px solid rgba(255, 255, 255, 0.1); padding: 6px 12px; font-size: 12px;
-        border-radius: 4px; font-weight: bold; cursor: pointer;
-        display: flex; align-items: center; justify-content: center;
-        transition: all 0.2s ease;
-    }
-    .action-btn:hover { background: rgba(255, 255, 255, 0.1); }
-
-    .sync-info { font-size: 11px; color: #00e5ff; opacity: 0.8; }
     .project-bar { display:flex; align-items:center; flex-wrap:nowrap; gap:12px; padding:10px 16px; border-bottom:1px solid var(--border-color); overflow-x:auto; }
     .project-bar button { height:36px; box-sizing:border-box; padding:0 10px; flex-shrink:0; gap:7px; font-size:12px; line-height:20px; white-space:nowrap; }
     .project-bar button > span { display:flex; align-items:center; height:20px; line-height:20px; }
@@ -277,25 +207,27 @@
     #project-status[data-state="error"] { color:#ff7d8d; white-space:normal; }
     
     input[type="checkbox"] { accent-color: var(--accent-color); width: 16px; height: 16px; }
-    @media (min-width:1370px) {
-        .mon-panel { display:flex; align-items:center; justify-content:space-between; }
-        .mon-header { margin:0; gap:6px; }
-    }
     @media (max-width:1369px) {
-        .mon-options { gap:6px; }
-        .mon-options label { font-size:12px; gap:2px; }
         .editor-view { gap:6px; padding:0 8px; }
     }
     @media (max-height:800px), (max-width:1100px) {
         body { padding:6px 10px; }
-        #editor-container, .bottom-bar { gap:6px; }
+        #editor-container { gap:6px; }
         header { padding-bottom:5px; }
-        .bottom-bar, .mon-panel, .project-bar, .toolbar { padding:6px 10px; }
-        .action-area { padding-top:6px; }
-        .open-btn { padding:8px 28px; }
+        .project-bar, .toolbar { padding:6px 10px; }
+    }
+    @media (max-width:1300px) {
         .editor-view span { display:none; }
     }
+    @media (max-width:1140px) {
+        .toolbar { gap:7px; }
+        .toolbar .tool-group { gap:4px; }
+        .toolbar input[type="range"] { width:64px !important; }
+        .project-bar button { padding:0 6px; gap:4px; }
+        .project-bar { gap:8px; }
+    }
 </style>
+<link rel="stylesheet" href="editor-panel.css">
 </head>
 <body>
 
@@ -309,7 +241,7 @@
             모바일 화면<span id="mobile-count" hidden></span>
         </button>
         <div id="app-updates" hidden><span role="status" aria-live="polite"></span><button type="button" data-details>업데이트 안내</button></div>
-        <span class="ver">Editor Ver 1.6.019</span>
+        <span class="ver">Editor Ver 1.6.020</span>
     </header>
 
     <div class="editor-card">
@@ -404,49 +336,96 @@
            </div>
           </div>
         </div>
-    </div>
 
-    <div class="bottom-bar">
-        <div class="monitor-settings-grid">
-            <div class="mon-panel">
-                <div class="mon-header">
-                    <input type="checkbox" id="useMon1" checked>
-                    <strong>MONITOR 1 (감독)</strong>
-                </div>
-                <div class="mon-options">
-                    <label><input type="checkbox" id="m1X" disabled> Mirror X (좌우)</label>
-                    <label><input type="checkbox" id="m1Y" disabled> Flip Y (상하)</label>
-                </div>
+        <aside class="editor-sidebar" aria-label="출력 설정">
+            <div class="sidebar-scroll">
+                <section class="monitor-settings" aria-labelledby="monitor-heading">
+                    <h2 id="monitor-heading">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M8 21h8"/></svg>
+                        모니터 출력
+                    </h2>
+                    <div class="monitor-settings-grid">
+                        <div class="monitor-row">
+                            <label class="monitor-enable"><input class="panel-switch" type="checkbox" id="useMon1" checked><span>MONITOR 1</span></label>
+                            <span class="director-label">감독</span>
+                            <input type="checkbox" id="m1X" hidden disabled><input type="checkbox" id="m1Y" hidden disabled>
+                        </div>
+                        <div class="monitor-row">
+                            <label class="monitor-enable"><input class="panel-switch" type="checkbox" id="useMon2"><span>MONITOR 2</span></label>
+                            <label class="mirror-choice" title="모니터 2 좌우 반전">
+                                <input type="checkbox" id="m2X" aria-label="모니터 2 좌우 반전">
+                                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12M6 4L2 8l4 4M10 4l4 4-4 4"/></svg>좌우
+                            </label>
+                            <label class="mirror-choice" title="모니터 2 상하 반전">
+                                <input type="checkbox" id="m2Y" aria-label="모니터 2 상하 반전">
+                                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M4 6l4-4 4 4M4 10l4 4 4-4"/></svg>상하
+                            </label>
+                        </div>
+                        <div class="monitor-row">
+                            <label class="monitor-enable"><input class="panel-switch" type="checkbox" id="useMon3"><span>MONITOR 3</span></label>
+                            <label class="mirror-choice" title="모니터 3 좌우 반전">
+                                <input type="checkbox" id="m3X" aria-label="모니터 3 좌우 반전">
+                                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12M6 4L2 8l4 4M10 4l4 4-4 4"/></svg>좌우
+                            </label>
+                            <label class="mirror-choice" title="모니터 3 상하 반전">
+                                <input type="checkbox" id="m3Y" aria-label="모니터 3 상하 반전">
+                                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M4 6l4-4 4 4M4 10l4 4 4-4"/></svg>상하
+                            </label>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="slide-materials" aria-labelledby="slide-heading">
+                    <h2 id="slide-heading">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18M5 4v13h14V4M12 17v3M8 22l4-2 4 2M8 9h8M8 12h5"/></svg>
+                        강의 자료
+                        <button type="button" id="slide-clear" title="자료 닫기" aria-label="자료 닫기" hidden>
+                            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>
+                        </button>
+                    </h2>
+                    <input id="slide-file" type="file" accept=".pdf,.pptx,.hwpx" hidden>
+                    <button type="button" id="slide-load">
+                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 7l4-4 4 4M3 12v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></svg>
+                        자료 불러오기
+                    </button>
+                    <div class="slide-summary">
+                        <img id="slide-preview" alt="자료 미리보기" hidden>
+                        <span id="slide-status" role="status">PDF · PPTX · HWPX 지원</span>
+                    </div>
+                    <label class="slide-destination">자료 출력
+                        <select id="slide-target">
+                            <option value="0">미리보기만</option>
+                            <option value="2">MONITOR 2</option>
+                            <option value="3">MONITOR 3</option>
+                        </select>
+                    </label>
+                    <p class="slide-note">자료는 .prt 파일에 저장되지 않습니다.</p>
+                </section>
+
+                <section class="panel-shortcuts" aria-labelledby="shortcuts-heading">
+                    <h2 id="shortcuts-heading">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8"/></svg>
+                        재생 조작
+                    </h2>
+                    <div class="shortcut-list">
+                        <div>재생 / 정지 <kbd>Space</kbd></div>
+                        <div>한 줄 이동 <kbd>↑</kbd><kbd>↓</kbd></div>
+                        <div>속도 조절 <kbd>←</kbd><kbd>→</kbd></div>
+                        <div>대본 이동 <kbd>휠</kbd></div>
+                    </div>
+                </section>
             </div>
-
-            <div class="mon-panel">
-                <div class="mon-header">
-                    <input type="checkbox" id="useMon2">
-                    <strong>MONITOR 2 (활성화)</strong>
-                </div>
-                <div class="mon-options">
-                    <label><input type="checkbox" id="m2X"> Mirror X (좌우)</label>
-                    <label><input type="checkbox" id="m2Y"> Flip Y (상하)</label>
-                </div>
+            <div class="action-area">
+                <label class="take-mode" title="START 전에 선택 · 출력 중에는 변경할 수 없습니다.">
+                    <span>Take 기록</span><b id="take-mode-label">OFF</b>
+                    <input class="panel-switch" id="take-enabled" type="checkbox" role="switch">
+                </label>
+                <button class="open-btn" type="button" onclick="startPrompter()">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.8v12.4c0 .7.8 1.1 1.4.8L15 8.8a.93.93 0 0 0 0-1.6L4.4 1a.93.93 0 0 0-1.4.8Z"/></svg>
+                    START
+                </button>
             </div>
-
-            <div class="mon-panel">
-                <div class="mon-header">
-                    <input type="checkbox" id="useMon3">
-                    <strong>MONITOR 3 (활성화)</strong>
-                </div>
-                <div class="mon-options">
-                    <label><input type="checkbox" id="m3X"> Mirror X (좌우)</label>
-                    <label><input type="checkbox" id="m3Y"> Flip Y (상하)</label>
-                </div>
-            </div>
-        </div>
-
-        <div class="action-area">
-            <div class="sync-info">● 출력 조작: [Space] 재생/정지 | [↑ ↓] 줄 이동 | [← →] 속도 조절 | [휠] 대본 이동</div>
-            <label class="take-mode" title="START 전에 선택 · 출력 중에는 변경할 수 없습니다."><input id="take-enabled" type="checkbox" role="switch"><span>Take 기록 <b id="take-mode-label">OFF</b></span></label>
-            <button class="open-btn" onclick="startPrompter()">START</button>
-        </div>
+        </aside>
     </div>
 </div>
 
@@ -824,7 +803,7 @@ async function startPrompter() {
 <!doctype html>
 <html lang="ko">
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.019</title>
+    <title>VI MONITOR ${mon.id} — 1.6.020</title>
     <style>
         ${document.getElementById('script-layout').textContent}
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
@@ -1436,7 +1415,7 @@ function broadcastCommand(cmd, val = null, source = null, requestedAt = undefine
 
 document.addEventListener("keydown", (e) => {
     if (document.getElementById('mobile-dialog')?.open) return;
-    if (document.activeElement.id === "scriptInput" || document.activeElement.tagName === "INPUT") {
+    if (document.activeElement.id === "scriptInput" || document.activeElement.matches('input, select, .editor-sidebar button')) {
         if (e.code === "Escape") document.activeElement.blur();
         return;
     }
