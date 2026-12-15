@@ -1,6 +1,6 @@
 (() => {
     const get = id => document.getElementById(id);
-    const stage = get('stage'), lines = get('lines'), output = get('output');
+    const viewer = get('viewer'), stage = get('stage'), lines = get('lines'), output = get('output');
     const display = createViewerDisplay();
     let key = location.hash.slice(1) || history.state?.key;
     if (location.hash) history.replaceState({ key }, '', '/');
@@ -33,13 +33,31 @@
         standby('PC에 연결 중…', '잠시만 기다려 주세요.');
         connect();
     });
+    // Android can report transitional window sizes during immersive mode. Keep the last
+    // valid scale, and measure the actual fullscreen element after its layout settles.
     function fit() {
-        const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
-        const mirror = 'scale(' + (state?.mirrorX ? -1 : 1) + ',' + (state?.flipY ? -1 : 1) + ')';
-        stage.style.transform = 'translate(-50%, -50%) scale(' + scale + ') ' + mirror;
-        get('info').style.transform = mirror;
+        const width = viewer.clientWidth, height = viewer.clientHeight;
+        if (!width || !height) return;
+        const scale = Math.min(width / 1920, height / 1080);
+        const x = state?.mirrorX ? -1 : 1, y = state?.flipY ? -1 : 1;
+        stage.style.transform = 'scale(' + scale * x + ',' + scale * y + ')';
+        get('info').style.transform = 'scale(' + x + ',' + y + ')';
     }
-    addEventListener('resize', fit);
+    let resizeFrame, settleTimer;
+    function repaint() {
+        fit();
+        draw();
+    }
+    function viewportChanged() {
+        cancelAnimationFrame(resizeFrame);
+        clearTimeout(settleTimer);
+        resizeFrame = requestAnimationFrame(repaint);
+        settleTimer = setTimeout(repaint, 250);
+    }
+    if (window.ResizeObserver) new ResizeObserver(viewportChanged).observe(viewer);
+    window.visualViewport?.addEventListener('resize', viewportChanged);
+    for (const type of ['resize', 'orientationchange', 'pageshow']) addEventListener(type, viewportChanged);
+    for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, viewportChanged);
     function renderLayout(value) {
         const fragment = document.createDocumentFragment();
         const spans = [];
@@ -68,6 +86,7 @@
             fragment.append(el);
         }
         layout = { height: value.height };
+        lines.style.height = value.height + 'px';
         lines.replaceChildren(fragment);
         // Measure once after insertion. Different system fonts must not rewrap the director's lines.
         if (output.hidden) {
@@ -87,7 +106,9 @@
         if (!layout || !state || !motion) return;
         if (!get('standby').hidden) get('standby').hidden = true;
         const pos = motion.position();
-        lines.style.transform = 'translate3d(0,' + pos + 'px,0)';
+        // Keep the same 2D scroll model as the PC. Avoid promoting a zero-height
+        // container with an entire script's worth of overflowing text to a GPU layer.
+        lines.style.top = pos + 'px';
         if (state.info && (!state.motion.playing || performance.now() - lastProgress >= 50)) {
             lastProgress = performance.now();
             const fraction = Math.min(1, Math.max(0, (540 - pos) / Math.max(1, layout.height)));
@@ -168,7 +189,7 @@
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) return;
         if (performance.now() - lastResponse > 6500 && socket?.readyState === WebSocket.OPEN) reconnect();
-        else { fit(); draw(); }
+        else viewportChanged();
     });
     connect();
 })();

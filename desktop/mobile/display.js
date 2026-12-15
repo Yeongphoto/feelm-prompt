@@ -1,6 +1,6 @@
 function createViewerDisplay() {
     const get = id => document.getElementById(id);
-    const root = document.documentElement, output = get('output');
+    const root = get('viewer'), output = get('output');
     const tools = get('tools'), button = get('fullscreen'), hint = get('app-hint');
     const launchedAsApp = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches
         || matchMedia('(display-mode: fullscreen)').matches;
@@ -35,7 +35,6 @@ function createViewerDisplay() {
     function changed() {
         pending = false;
         refresh();
-        window.dispatchEvent(new Event('resize'));
     }
     function denied() {
         pending = false;

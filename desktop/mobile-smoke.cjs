@@ -19,6 +19,35 @@ async function run({ editor, prompts, mobile, output, report }) {
     });
     const view = (source, userGesture = false) => viewer.webContents.executeJavaScript(source, userGesture);
     const edit = source => editor.webContents.executeJavaScript(source);
+    const mobileSize = (width, height) => {
+        viewer.setContentSize(width, height);
+        viewer.webContents.enableDeviceEmulation({
+            screenPosition: 'mobile', screenSize: { width, height }, viewSize: { width, height },
+            viewPosition: { x:0, y:0 }, deviceScaleFactor: 3, scale: 1
+        });
+    };
+    // Check the composited script, not just DOM positions. Exclude the clock and
+    // track near the edges. The translucent reading guide alone cannot pass.
+    const assertScriptPainted = async (name, checkTitle = true) => {
+        await sleep(120);
+        await until('script pixels ' + name, async () => {
+            const image = await viewer.webContents.capturePage();
+            const pixels = image.toBitmap({ scaleFactor: 1 });
+            const { width, height } = image.getSize();
+            let white = 0, cyan = 0;
+            for (let y = Math.floor(height * .4); y < height * .6; y++) {
+                for (let x = Math.floor(width * .1); x < width * .9; x++) {
+                    const offset = 4 * (y * width + x);
+                    const b = pixels[offset], g = pixels[offset + 1], r = pixels[offset + 2];
+                    if (r > 160 && g > 160 && b > 160) white++;
+                    if (r < 110 && g > 160 && b > 175) cyan++;
+                }
+            }
+            if (white < 50 || (checkTitle && cyan < 12)) return false;
+            fs.writeFileSync(output.replace(/\.json$/, '-mobile-' + name + '.png'), image.toPNG());
+            return true;
+        });
+    };
     const save = async (win, name) => {
         // Hidden windows can still have the previous composited frame after a layout change.
         await sleep(120);
@@ -26,7 +55,7 @@ async function run({ editor, prompts, mobile, output, report }) {
             (await win.webContents.capturePage()).toPNG());
     };
     const waitOutput = () => until('script visible', () => view("!document.getElementById('output').hidden && document.getElementById('standby').hidden && document.querySelectorAll('#lines span').length>3"));
-    const pos = () => view("new DOMMatrix(getComputedStyle(document.getElementById('lines')).transform).m42");
+    const pos = () => view("parseFloat(getComputedStyle(document.getElementById('lines')).top)");
     const synced = async () => Math.abs(await pos() - await edit('playbackClock.position()')) < 4;
     try {
         await edit("document.getElementById('mobile-open').click()");
@@ -54,12 +83,13 @@ async function run({ editor, prompts, mobile, output, report }) {
         await view(`Object.defineProperty(navigator, 'standalone', {value:true}); createViewerDisplay().standby(true)`);
         assert.equal(await view("document.getElementById('tools').hidden"), true);
         await viewer.loadURL('about:blank');
+        mobileSize(844,390);
         await viewer.loadURL(mobile.url);
         await until('pairing', () => edit("document.getElementById('mobile-count').textContent==='1대 연결'"));
         assert.equal(await view("typeof window.teleprompterDesktop"), 'undefined');
         await until('standby', () => view("document.getElementById('status').textContent.includes('연결됨')"));
         await save(viewer, 'standby');
-        const isFull = () => view('document.fullscreenElement === document.documentElement');
+        const isFull = () => view("document.fullscreenElement === document.getElementById('viewer')");
         const leaveFull = async () => {
             await view("document.getElementById('fullscreen').click()", true);
             await until('leave full screen', async () => !await isFull());
@@ -100,24 +130,48 @@ async function run({ editor, prompts, mobile, output, report }) {
         assert.equal(await view("Array.from(document.querySelectorAll('#lines span')).every(n=>n.getBoundingClientRect().width<=innerWidth*.81)"), true);
         assert.equal(await view("document.getElementById('tools').hidden"), true);
         assert.equal(await isFull(), true);
-        await save(viewer, 'landscape');
-        viewer.setContentSize(390, 844);
+        await assertScriptPainted('landscape');
+        // Some transitions expose zero dimensions for one frame without a follow-up window resize.
+        await view(`(async () => {
+            const viewer = document.getElementById('viewer');
+            const original = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+            try {
+                Object.defineProperty(window, 'innerHeight', {configurable:true,value:0});
+                Object.defineProperty(viewer, 'clientHeight', {configurable:true,value:0});
+                window.dispatchEvent(new Event('resize'));
+                await new Promise(resolve => requestAnimationFrame(resolve));
+                if (!document.getElementById('stage').getBoundingClientRect().height) throw Error('Stage collapsed');
+            } finally {
+                Object.defineProperty(window, 'innerHeight', original);
+                delete viewer.clientHeight;
+            }
+        })()`);
+        await sleep(320);
+        await assertScriptPainted('transient-resize');
+        mobileSize(390, 844);
         await until('rotate', async () => await view('innerWidth===390') && await centerDistance() < 1);
-        await save(viewer, 'portrait');
+        await assertScriptPainted('portrait');
         assert.equal(await view("document.getElementById('output').click(); !document.getElementById('tools').hidden"), true);
         await leaveFull();
         await view("document.getElementById('output').click()", true);
         await until('one-tap script full screen', isFull);
         assert.equal(await view("document.getElementById('tools').hidden"), true);
+        await assertScriptPainted('reenter');
         await view("document.getElementById('output').click()");
         await leaveFull();
         report.mobileWebAppQrAndOneTapFullscreen = true;
-        viewer.setContentSize(844, 390);
+        mobileSize(844, 390);
         await edit("document.getElementById('mobile-x').click();document.getElementById('mobile-y').click();document.getElementById('mobile-info').click()");
         await until('mirror and hide info', () => view("getComputedStyle(document.getElementById('stage')).transform.startsWith('matrix(-') && document.getElementById('info').hidden"));
+        await view("document.getElementById('output').click()", true);
+        await until('mirrored full screen', isFull);
+        await sleep(150);
+        await assertScriptPainted('mirrored');
         await edit("document.getElementById('mobile-x').click();document.getElementById('mobile-y').click();document.getElementById('mobile-info').click();requestPlaybackCommand('spaceToggle')");
         await until('timer', () => view("document.getElementById('time').textContent==='경과 00:00:01'"));
         await until('playing', synced);
+        await assertScriptPainted('playing', false);
+        report.mobileFullscreenScriptPixelsAfterResizeAndRotation = true;
         const old = await pos();
         await director.executeJavaScript("document.body.dispatchEvent(new WheelEvent('wheel',{deltaY:200,bubbles:true}))");
         await until('wheel without pause', async () => await pos() < old - 170 && await synced() && await edit('playbackState.playing'));
