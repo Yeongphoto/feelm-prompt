@@ -1,36 +1,15 @@
 (() => {
     const get = id => document.getElementById(id);
-    const stage = get('stage'), lines = get('lines'), output = get('output'), tools = get('tools');
-    const key = location.hash.slice(1) || history.state?.key;
+    const stage = get('stage'), lines = get('lines'), output = get('output');
+    const display = createViewerDisplay();
+    let key = location.hash.slice(1) || history.state?.key;
     if (location.hash) history.replaceState({ key }, '', '/');
 
     let socket, retry, nextProbe, probeAt, lastResponse, lastSample, bestDelay;
-    let clockOffset = 0, motion, layout, state, frame, hideTools;
+    let clockOffset = 0, motion, layout, state, frame;
     const clock = () => performance.now() + clockOffset;
-    const root = document.documentElement;
-    const requestFull = root.requestFullscreen || root.webkitRequestFullscreen;
-    const supportsFull = requestFull && (document.fullscreenEnabled || document.webkitFullscreenEnabled);
-    function showTools() {
-        clearTimeout(hideTools);
-        tools.hidden = !supportsFull;
-        if (!output.hidden) hideTools = setTimeout(() => { tools.hidden = true; }, 2500);
-    }
-    function fullscreenLabel() {
-        get('fullscreen').textContent = document.fullscreenElement || document.webkitFullscreenElement ? '나가기' : '전체 화면';
-    }
-    document.addEventListener('fullscreenchange', fullscreenLabel);
-    document.addEventListener('webkitfullscreenchange', fullscreenLabel);
-    get('fullscreen').onclick = async () => {
-        try {
-            if (document.fullscreenElement || document.webkitFullscreenElement) {
-                await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-            } else await requestFull.call(root);
-        } catch { get('fullscreen').textContent = '전체 화면을 사용할 수 없습니다'; }
-        showTools();
-    };
-    output.onclick = () => { if (tools.hidden) showTools(); else tools.hidden = true; };
 
-    function standby(title, hint) {
+    function standby(title, hint, ready = false) {
         cancelAnimationFrame(frame);
         state = motion = layout = null;
         lines.replaceChildren();
@@ -38,10 +17,22 @@
         get('standby').hidden = false;
         get('status').textContent = title;
         get('hint').textContent = hint;
-        showTools();
+        get('pair').hidden = true;
+        display.standby(ready);
     }
-    const waitForStart = () => standby('모바일 화면 연결됨', 'PC에서 START를 누르면 대본이 나타납니다.' +
-        (supportsFull ? ' 대본을 탭하면 전체 화면 버튼이 표시됩니다.' : ' 가로로 돌리면 대본이 더 크게 보입니다.'));
+    const waitForStart = () => standby('모바일 화면 연결됨', 'PC에서 START를 누르면 대본이 나타납니다.', true);
+    function pair(title) {
+        key = null;
+        history.replaceState(null, '', '/');
+        standby(title, 'PC에서 모바일 화면을 열고 QR 코드를 만들어 촬영하세요. 사진은 기기 안에서만 읽습니다.');
+        get('pair').hidden = false;
+    }
+    enableViewerScan(token => {
+        key = token;
+        history.replaceState({ key }, '', '/');
+        standby('PC에 연결 중…', '잠시만 기다려 주세요.');
+        connect();
+    });
     function fit() {
         const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
         const mirror = 'scale(' + (state?.mirrorX ? -1 : 1) + ',' + (state?.flipY ? -1 : 1) + ')';
@@ -81,8 +72,7 @@
         // Measure once after insertion. Different system fonts must not rewrap the director's lines.
         if (output.hidden) {
             output.hidden = false;
-            tools.hidden = true;
-            clearTimeout(hideTools);
+            display.reading();
         }
         const widths = spans.map(item => item.el.offsetWidth);
         spans.forEach(({ el, width }, i) => {
@@ -136,7 +126,7 @@
     }
     function connect() {
         if (!/^[a-zA-Z0-9_-]{32}$/.test(key || '')) {
-            standby('연결할 QR 코드가 필요합니다', 'PC에서 모바일 화면을 열고 QR 코드를 스캔하세요.');
+            pair('PC와 연결하기');
             return;
         }
         socket = new WebSocket('ws://' + location.host + '/screen');
@@ -172,7 +162,7 @@
         socket.onclose = event => {
             if (event.code !== 4001) return reconnect();
             clearInterval(nextProbe);
-            standby('연결 종료', '다시 연결하려면 PC에서 새 QR 코드를 스캔하세요.');
+            pair('연결 종료');
         };
     }
     document.addEventListener('visibilitychange', () => {

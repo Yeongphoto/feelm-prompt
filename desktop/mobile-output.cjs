@@ -5,6 +5,7 @@ const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const { WebSocketServer, WebSocket } = require('ws');
 const QRCode = require('qrcode');
+const viewerPort = 41875;
 
 function isPrivate(address) {
     return /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(address);
@@ -28,12 +29,35 @@ function viewerAssets() {
     const assets = new Map();
     for (const [route, file, type] of [
         ['/', 'mobile/screen.html', 'text/html'],
+        ['/screen.webmanifest', 'mobile/screen.webmanifest', 'application/manifest+json'],
         ['/screen.css', 'mobile/screen.css', 'text/css'],
         ['/screen.js', 'mobile/screen.js', 'text/javascript'],
+        ['/display.js', 'mobile/display.js', 'text/javascript'],
+        ['/scan.js', 'mobile/scan.js', 'text/javascript'],
         ['/playback-clock.js', '../public/playback-clock.js', 'text/javascript'],
+        ['/feelm-prompt.png', '../public/feelm-prompt.png', 'image/png'],
         ['/feelm-prompt.svg', '../public/feelm-prompt.svg', 'image/svg+xml']
     ]) assets.set(route, { bytes: fs.readFileSync(path.join(__dirname, file)), type });
+    assets.set('/jsQR.js', { bytes: fs.readFileSync(require.resolve('jsqr')), type: 'text/javascript' });
+    assets.set('/jsQR.LICENSE', { bytes: fs.readFileSync(require.resolve('jsqr/LICENSE')), type: 'text/plain' });
     return assets;
+}
+
+// Keep the home-screen icon usable across sessions. The QR secret still rotates every time.
+function listen(server, address, port) {
+    return new Promise((resolve, reject) => {
+        function failed(error) {
+            server.off('listening', ready);
+            reject(error);
+        }
+        function ready() {
+            server.off('error', failed);
+            resolve();
+        }
+        server.once('error', failed);
+        server.once('listening', ready);
+        server.listen(port, address);
+    });
 }
 
 function createMobileOutput({ addresses = lanAddresses, notify = () => {} } = {}) {
@@ -88,7 +112,7 @@ function createMobileOutput({ addresses = lanAddresses, notify = () => {} } = {}
                 'Cache-Control': 'no-store',
                 'X-Content-Type-Options': 'nosniff',
                 'Referrer-Policy': 'no-referrer',
-                'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ws://" + host + "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+                'Content-Security-Policy': "default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src ws://" + host + "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
             }).end(asset.bytes);
         });
         const room = active = { server, sockets, viewers };
@@ -135,10 +159,11 @@ function createMobileOutput({ addresses = lanAddresses, notify = () => {} } = {}
             });
         });
         try {
-            await new Promise((resolve, reject) => {
-                server.once('error', reject);
-                server.listen(0, address, resolve);
-            });
+            try { await listen(server, address, viewerPort); }
+            catch (error) {
+                if (active !== room || !['EADDRINUSE', 'EACCES'].includes(error.code)) throw error;
+                await listen(server, address, 0);
+            }
             if (active !== room) {
                 server.close();
                 throw Error('연결을 취소했습니다.');

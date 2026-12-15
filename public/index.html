@@ -5,7 +5,7 @@
 <link rel="icon" type="image/svg+xml" href="feelm-prompt.svg">
 <link rel="stylesheet" href="app-updates.css">
 <link rel="stylesheet" href="mobile-output.css">
-<title>FEELM PROMPT 1.6.016</title>
+<title>FEELM PROMPT 1.6.017</title>
 <style>
     .take-mode { display:inline-flex; align-items:center; gap:9px; margin-left:auto; margin-right:18px; color:#b9c5d0; font-size:13px; cursor:pointer; white-space:nowrap; }
     .take-mode input { accent-color:#00cddd; width:17px; height:17px; margin:0; cursor:pointer; }
@@ -260,7 +260,7 @@
             모바일 화면<span id="mobile-count" hidden></span>
         </button>
         <div id="app-updates" hidden><span role="status" aria-live="polite"></span><button type="button" data-details>업데이트 안내</button></div>
-        <span class="ver">Editor Ver 1.6.016</span>
+        <span class="ver">Editor Ver 1.6.017</span>
     </header>
 
     <div class="editor-card">
@@ -760,7 +760,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.016</title>
+    <title>VI MONITOR ${mon.id} — 1.6.017</title>
     <style>
         img { max-width:100%; height:auto; }
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
@@ -1532,7 +1532,8 @@ window.addEventListener("message", (e) => {
         <div class="mobile-settings">
             <div id="mobile-status" role="status">연결 꺼짐</div>
             <p>PC와 같은 네트워크에 연결한 휴대폰이나 태블릿으로 QR 코드를 스캔하세요.</p>
-            <p>이 창을 닫고 <b>START</b>를 누르면 대본이 표시됩니다. 외부 모니터 선택은 필요 없습니다.</p>
+            <p>모바일에서 화면을 한 번 탭하면 전체 화면으로 볼 수 있습니다. iPhone에서는 Safari의 ‘홈 화면에 추가’를 사용하세요.</p>
+            <p>연결 후 <b>완료 → START</b>를 누르세요.</p>
             <label for="mobile-net">PC 네트워크</label>
             <select id="mobile-net"></select>
         </div>

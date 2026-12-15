@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "FEELM PROMPT",
+  "short_name": "FEELM PROMPT",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    { "src": "/feelm-prompt.png", "type": "image/png", "sizes": "256x256" },
+    { "src": "/feelm-prompt.svg", "type": "image/svg+xml", "sizes": "any" }
+  ]
+}

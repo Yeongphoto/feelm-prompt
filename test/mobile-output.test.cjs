@@ -69,6 +69,42 @@ function collect(client) {
         return list.splice(0).map(item => item.type);
     };
 }
+test('home-screen launch uses a public, key-free manifest and serves local viewer resources', async t => {
+    const { url } = await room(t);
+    const page = await fetch(url.origin);
+    assert.match(page.headers.get('content-security-policy'), /manifest-src 'self'/);
+    const html = await page.text();
+    assert.match(html, /rel="manifest" href="\/screen.webmanifest"/);
+    assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
+    const response = await fetch(url.origin + '/screen.webmanifest');
+    assert.match(response.headers.get('content-type'), /application\/manifest\+json/);
+    const manifest = await response.json();
+    assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.start_url, '/');
+    assert.equal(manifest.scope, '/');
+    assert.ok(!JSON.stringify(manifest).includes(url.hash.slice(1)));
+    for (const route of [...manifest.icons.map(item => item.src), '/display.js', '/scan.js', '/jsQR.js', '/jsQR.LICENSE']) {
+        const file = await fetch(url.origin + route);
+        assert.equal(file.status, 200);
+        assert.ok((await file.arrayBuffer()).byteLength > 0);
+    }
+});
+
+test('home-screen address is reused with a new QR secret and falls back when another window occupies the port', async t => {
+    const { service, url } = await room(t);
+    const other = await room(t);
+    assert.notEqual(other.url.port, url.port);
+    service.stop();
+    await service.start('127.0.0.1');
+    const next = new URL(service.url);
+    assert.equal(next.origin, url.origin);
+    assert.notEqual(next.hash, url.hash);
+    const old = new WebSocket('ws://' + next.host + '/screen', {origin:next.origin});
+    await once(old, 'open');
+    old.send(url.hash.slice(1));
+    assert.equal((await once(old, 'close'))[0], 4001);
+});
+
 test('two viewers share the current layout and motion, accept clock probes only, and clear on stop', async t => {
     const { service, join, status } = await room(t);
     const first = await join();

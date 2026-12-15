@@ -14,9 +14,10 @@ async function until(name, predicate) {
 async function run({ editor, prompts, mobile, output, report }) {
     const viewer = new BrowserWindow({
         width: 844, height: 390, frame: false, show: false, useContentSize: true,
-        webPreferences: { backgroundThrottling: false, sandbox: true, nodeIntegration: false, partition: 'mobile-smoke' }
+        webPreferences: { backgroundThrottling: false, sandbox: true, nodeIntegration: false,
+            disableHtmlFullscreenWindowResize: true, partition: 'mobile-smoke' }
     });
-    const view = source => viewer.webContents.executeJavaScript(source);
+    const view = (source, userGesture = false) => viewer.webContents.executeJavaScript(source, userGesture);
     const edit = source => editor.webContents.executeJavaScript(source);
     const save = async (win, name) => {
         // Hidden windows can still have the previous composited frame after a layout change.
@@ -34,11 +35,38 @@ async function run({ editor, prompts, mobile, output, report }) {
         await until('QR', () => edit("document.getElementById('mobile-code').naturalWidth>180"));
         await save(editor, 'qr');
         assert.ok(mobile.url.startsWith('http://127.0.0.1:'));
+        // A separate launch from the app manifest has no access to the scanning tab's history.
+        await viewer.loadURL(new URL(mobile.url).origin);
+        await until('web app QR entry', () => view("!document.getElementById('pair').hidden"));
+        await save(viewer, 'pair');
+        const scanImage = async data => view(`(async () => {
+            const bytes = Uint8Array.from(atob('${data.split(',')[1]}'), char => char.charCodeAt(0));
+            const transfer = new DataTransfer();
+            transfer.items.add(new File([bytes], 'test.png', {type:'image/png'}));
+            const input = document.getElementById('photo');
+            input.files = transfer.files;
+            await input.onchange();
+        })()`);
+        await scanImage(await require('qrcode').toDataURL('https://example.org/#'+'a'.repeat(32)));
+        assert.equal(await view("!history.state && document.getElementById('hint').textContent.includes('현재 PC')"),true);
+        await scanImage(await edit("document.getElementById('mobile-code').src"));
+        await until('web app QR accepted', () => view("document.getElementById('status').textContent.includes('연결됨') && !location.hash"));
+        await view(`Object.defineProperty(navigator, 'standalone', {value:true}); createViewerDisplay().standby(true)`);
+        assert.equal(await view("document.getElementById('tools').hidden"), true);
+        await viewer.loadURL('about:blank');
         await viewer.loadURL(mobile.url);
         await until('pairing', () => edit("document.getElementById('mobile-count').textContent==='1대 연결'"));
         assert.equal(await view("typeof window.teleprompterDesktop"), 'undefined');
         await until('standby', () => view("document.getElementById('status').textContent.includes('연결됨')"));
         await save(viewer, 'standby');
+        const isFull = () => view('document.fullscreenElement === document.documentElement');
+        const leaveFull = async () => {
+            await view("document.getElementById('fullscreen').click()", true);
+            await until('leave full screen', async () => !await isFull());
+        };
+        await view("document.getElementById('standby').click()", true);
+        await until('one-tap standby full screen', isFull);
+        assert.equal(await view("document.getElementById('tools').hidden"), true);
         await edit(`(async () => {
             document.getElementById('mobile-done').click();
             for (const n of [1,2,3]) document.getElementById('useMon'+n).checked = n === 1;
@@ -71,12 +99,19 @@ async function run({ editor, prompts, mobile, output, report }) {
             await director.executeJavaScript("el.textContent.replace(/\\s/g,'')"));
         assert.equal(await view("Array.from(document.querySelectorAll('#lines span')).every(n=>n.getBoundingClientRect().width<=innerWidth*.81)"), true);
         assert.equal(await view("document.getElementById('tools').hidden"), true);
+        assert.equal(await isFull(), true);
         await save(viewer, 'landscape');
         viewer.setContentSize(390, 844);
         await until('rotate', async () => await view('innerWidth===390') && await centerDistance() < 1);
         await save(viewer, 'portrait');
         assert.equal(await view("document.getElementById('output').click(); !document.getElementById('tools').hidden"), true);
+        await leaveFull();
+        await view("document.getElementById('output').click()", true);
+        await until('one-tap script full screen', isFull);
+        assert.equal(await view("document.getElementById('tools').hidden"), true);
         await view("document.getElementById('output').click()");
+        await leaveFull();
+        report.mobileWebAppQrAndOneTapFullscreen = true;
         viewer.setContentSize(844, 390);
         await edit("document.getElementById('mobile-x').click();document.getElementById('mobile-y').click();document.getElementById('mobile-info').click()");
         await until('mirror and hide info', () => view("getComputedStyle(document.getElementById('stage')).transform.startsWith('matrix(-') && document.getElementById('info').hidden"));
