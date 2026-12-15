@@ -16,6 +16,12 @@ const userDataPath = smokeOutput ? path.join(path.dirname(smokeOutput), 'smoke-p
 fs.mkdirSync(userDataPath, { recursive: true });
 app.setPath('userData', userDataPath);
 const projectStore = createProjectStore({ dialog, parent: () => editor });
+const mobile = require('./mobile-output.cjs').createMobileOutput({
+    addresses: smokeOutput ? () => [{name:'Local test',address:'127.0.0.1'}] : undefined,
+    notify: state => {
+        if (editor && !editor.isDestroyed()) editor.webContents.send('mobile:status', state);
+    }
+});
 
 function closeSession(sessionId) {
     for (const [win, id] of [...prompts]) {
@@ -57,6 +63,10 @@ function createEditor() {
         if (choice === 1) event.preventDefault();
     });
     editor.webContents.on('will-navigate', event => event.preventDefault());
+    editor.webContents.on('did-start-navigation', details => {
+        if (details.isMainFrame && !details.isSameDocument) mobile.stop();
+    });
+    editor.webContents.on('render-process-gone', () => mobile.stop());
     editor.webContents.setWindowOpenHandler(({ url, frameName, features }) => {
         if (url !== 'about:blank' || !/^VI_MONITOR_[123]$/.test(frameName)) return { action: 'deny' };
         const values = Object.fromEntries(features.split(',').map(value => value.split('=')));
@@ -83,11 +93,13 @@ function createEditor() {
             }
         });
         win.on('closed', () => {
+            if (win.promptId === 1 && id === session) mobile.publish('clear');
             prompts.delete(win);
             closeSession(id);
         });
     });
     editor.on('closed', () => {
+        mobile.stop();
         for (const id of new Set(prompts.values())) closeSession(id);
         editor = null;
     });
@@ -111,13 +123,21 @@ function createEditor() {
         }
     });
     if (smokeOutput) loaded.then(() => require('./smoke-test.cjs').run({
-        app, editor, prompts, screen, dialog, output: smokeOutput
+        app, editor, prompts, screen, dialog, mobile, output: smokeOutput
     }));
 }
 
 function requireEditor(event) {
     if (!editor || editor.isDestroyed() || event.sender !== editor.webContents) throw new Error('Invalid sender');
 }
+ipcMain.handle('mobile:addresses', event => { requireEditor(event); return mobile.addresses(); });
+ipcMain.handle('mobile:start', (event, address) => { requireEditor(event); return mobile.start(address); });
+ipcMain.handle('mobile:stop', event => { requireEditor(event); mobile.stop(); });
+ipcMain.on('mobile:publish', (event, type, value) => {
+    if (event.sender !== editor?.webContents || event.senderFrame !== editor.webContents.mainFrame) return;
+    if (type !== 'clear' && ![...prompts.keys()].some(win => win.promptId === 1 && !win.isDestroyed())) return;
+    mobile.publish(type, value);
+});
 ipcMain.handle('teleprompter:update-state', event => {
     requireEditor(event);
     return { ...(updates?.snapshot() || { phase: 'disabled' }), currentNotes: require('../public/update-notes.json') };

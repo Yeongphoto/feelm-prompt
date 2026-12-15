@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <link rel="icon" type="image/svg+xml" href="feelm-prompt.svg">
 <link rel="stylesheet" href="app-updates.css">
-<title>FEELM PROMPT 1.6.015</title>
+<link rel="stylesheet" href="mobile-output.css">
+<title>FEELM PROMPT 1.6.016</title>
 <style>
     .take-mode { display:inline-flex; align-items:center; gap:9px; margin-left:auto; margin-right:18px; color:#b9c5d0; font-size:13px; cursor:pointer; white-space:nowrap; }
     .take-mode input { accent-color:#00cddd; width:17px; height:17px; margin:0; cursor:pointer; }
@@ -252,8 +253,14 @@
 <div id="editor-container">
     <header>
         <h1>FEELM <span style="font-weight: 300;">PROMPT</span></h1>
+        <button id="mobile-open" hidden type="button" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18.5h4"/>
+            </svg>
+            모바일 화면<span id="mobile-count" hidden></span>
+        </button>
         <div id="app-updates" hidden><span role="status" aria-live="polite"></span><button type="button" data-details>업데이트 안내</button></div>
-        <span class="ver">Editor Ver 1.6.015</span>
+        <span class="ver">Editor Ver 1.6.016</span>
     </header>
 
     <div class="editor-card">
@@ -423,6 +430,7 @@ function publishTakeState() {
     const directors = outputs.filter(win => win.name === 'VI_MONITOR_1');
     if (!outputs.length) return;
     const state = takeRecordingEnabled ? {...takeRecorder.snapshot(),takeEnabled:true} : {...elapsedTimer.snapshot(),takeEnabled:false};
+    window.mobileScreen?.time(state.durationMs);
     directors.forEach(win => win.postMessage({cmd:'takeState', val:state}, '*'));
     outputs.filter(win=>win.name!=='VI_MONITOR_1').forEach(win=>win.postMessage({cmd:'outputTime',val:{durationMs:state.durationMs,takeEnabled:state.takeEnabled}},'*'));
 }
@@ -450,6 +458,7 @@ function updatePlaybackController() {
     if (!count) { playbackState.playing = false; if (takeRecordingEnabled) takeRecorder.end('출력 종료'); elapsedTimer.stop(); }
     if (takeRecordingEnabled) takeRecorder.setPlayback(playbackState);
     updateTakeModeControl();
+    window.mobileScreen?.syncOutput();
 
 }
 updatePlaybackController();
@@ -751,7 +760,7 @@ async function startPrompter() {
             win.document.write(`
 <html>
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.015</title>
+    <title>VI MONITOR ${mon.id} — 1.6.016</title>
     <style>
         img { max-width:100%; height:auto; }
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
@@ -1214,6 +1223,7 @@ async function startPrompter() {
                 el.style.width = (100 - (val.margin * 2)) + "%";
                 el.style.left = val.margin + "%";
                 if (!playing) alignCaret(caretAnchor);
+                if (isPositionLeader) window.opener?.mobileScreen?.styleChanged();
             }
             if(cmd === 'syncCaret' && val) {
                 markerLayoutDirty=true;
@@ -1392,9 +1402,12 @@ function broadcastCommand(cmd, val = null, source = null, requestedAt = undefine
         if (cmd === 'dragPosition' && win === source) return;
         win.postMessage({ cmd, val }, "*");
     });
+    if (cmd === 'playbackState') window.mobileScreen?.playbackChanged();
+    if (cmd === 'dragPosition') window.mobileScreen?.motionChanged();
 }
 
 document.addEventListener("keydown", (e) => {
+    if (document.getElementById('mobile-dialog')?.open) return;
     if (document.activeElement.id === "scriptInput" || document.activeElement.tagName === "INPUT") {
         if (e.code === "Escape") document.activeElement.blur();
         return;
@@ -1422,6 +1435,7 @@ window.addEventListener("message", (e) => {
             if (!Number.isFinite(delta) || delta === 0) return;
             const movement = Math.max(-2160, Math.min(2160, delta));
             const anchor = playbackClock.seek(playbackClock.position() - movement);
+            window.mobileScreen?.motionChanged();
             if (takeRecordingEnabled) {
                 latestTakePoint = null;
                 takeRecorder.mark('wheelScroll', {delta:movement});
@@ -1474,6 +1488,7 @@ window.addEventListener("message", (e) => {
             if (e.data.seek && Number.isFinite(e.data.pos)) {
                 const anchor = playbackClock.seek(e.data.pos);
                 anchor.at=e.data.at; playbackClock.update(anchor);
+                window.mobileScreen?.motionChanged();
                 childWindows.forEach(win=>{ if(!win.closed) win.postMessage({cmd:'positionAnchor',val:anchor},'*'); });
             }
             const wrapper = document.querySelector('.editor-scroll-wrapper');
@@ -1493,6 +1508,48 @@ window.addEventListener("message", (e) => {
 <script src="project-files.js"></script>
 <script src="slides.js"></script>
 <script src="material-frame.js"></script>
+<dialog id="mobile-dialog" aria-labelledby="mobile-title">
+    <div class="update-head">
+        <div>
+            <p class="update-eyebrow">FEELM PROMPT</p>
+            <h2 id="mobile-title">모바일 화면 연결</h2>
+        </div>
+        <button type="button" class="update-close" id="mobile-close" aria-label="닫기">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+        </button>
+    </div>
+    <div class="mobile-body">
+        <div class="mobile-qr">
+            <img id="mobile-code" alt="모바일 화면 연결용 QR 코드" hidden>
+            <div id="mobile-placeholder">
+                <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+                    <path d="M18 4H5v13m25-13h13v13M5 31v13h13m12 0h13V31"/>
+                    <path d="M13 12h7v7h-7zM28 12h7v7h-7zM13 28h7v7h-7zM28 26v5h7v6M28 35v2"/>
+                </svg>
+                <span>QR 연결 대기</span>
+            </div>
+        </div>
+        <div class="mobile-settings">
+            <div id="mobile-status" role="status">연결 꺼짐</div>
+            <p>PC와 같은 네트워크에 연결한 휴대폰이나 태블릿으로 QR 코드를 스캔하세요.</p>
+            <p>이 창을 닫고 <b>START</b>를 누르면 대본이 표시됩니다. 외부 모니터 선택은 필요 없습니다.</p>
+            <label for="mobile-net">PC 네트워크</label>
+            <select id="mobile-net"></select>
+        </div>
+    </div>
+    <div class="mobile-options">
+        <label><input type="checkbox" id="mobile-x">좌우 반전</label>
+        <label><input type="checkbox" id="mobile-y">상하 반전</label>
+        <label><input type="checkbox" id="mobile-info" checked>시간·위치 표시</label>
+    </div>
+    <p class="mobile-hint">대본은 암호화되지 않은 로컬 연결로 전송됩니다. 신뢰하는 네트워크에서만 켜세요.<br>창을 닫아도 연결은 유지됩니다. 사용 후에는 연결을 종료하세요.</p>
+    <footer>
+        <button type="button" id="mobile-action">QR 만들기</button>
+        <button type="button" id="mobile-done" hidden>완료</button>
+    </footer>
+</dialog>
+<script src="mobile-layout.js"></script>
+<script src="mobile-output.js"></script>
 <dialog id="update-dialog" aria-labelledby="update-title">
     <div class="update-head">
         <div class="update-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></div>

@@ -9,7 +9,7 @@ async function waitFor(predicate) {
     throw new Error('Native window check timed out');
 }
 
-async function run({ app, editor, prompts, screen, dialog, output }) {
+async function run({ app, editor, prompts, screen, dialog, mobile, output }) {
     const report = { ok: false, displays: screen.getAllDisplays().length };
     try {
         assert.equal(app.getName(), 'FEELM PROMPT');
@@ -592,6 +592,7 @@ async function run({ app, editor, prompts, screen, dialog, output }) {
         report.takeOffTimerPreservesRecordsAndProjectChoice = true;
         await require('./project-smoke.cjs').runProjectSmoke({editor,dialog,output,report});
         await require('./update-smoke.cjs').run({editor,output,report});
+        await require('./mobile-smoke.cjs').run({editor,prompts,mobile,output,report});
         report.ok = true;
     } catch (error) {
         report.error = error.stack;

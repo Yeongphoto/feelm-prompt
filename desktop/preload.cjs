@@ -1,6 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('teleprompterDesktop', {
+    mobileAddresses: () => ipcRenderer.invoke('mobile:addresses'),
+    mobileStart: address => ipcRenderer.invoke('mobile:start', address),
+    mobileStop: () => ipcRenderer.invoke('mobile:stop'),
+    mobilePublish: (type, value) => ipcRenderer.send('mobile:publish', type, value),
+    onMobileStatus: callback => { ipcRenderer.on('mobile:status', (_event, state) => callback(state)); },
     getDisplays: () => ipcRenderer.invoke('teleprompter:get-displays'),
     readyPrompt: id => ipcRenderer.invoke('teleprompter:prompt-ready', id),
     fullscreenAll: () => ipcRenderer.invoke('teleprompter:fullscreen-all'),

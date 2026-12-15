@@ -1,0 +1,40 @@
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body {
+    margin:0; background:#000; color:white; font-family:"Malgun Gothic",sans-serif;
+    -webkit-text-size-adjust:none; text-size-adjust:none; -webkit-user-select:none; user-select:none;
+    overflow:hidden; overscroll-behavior:none; touch-action:manipulation;
+}
+#standby, #output { position:fixed; inset:0; overflow:hidden; }
+#standby {
+    display:grid; text-align:center; padding:24px; align-content:center;
+    background:radial-gradient(ellipse at 50% 0%, #15262e, #080d13 75%);
+}
+.brand { display:flex; align-items:center; justify-content:center; gap:10px; color:#70eff4; font-size:14px; font-weight:700; letter-spacing:.12em; }
+h1 { margin:24px 0 0; font-size:clamp(22px,5vw,34px); }
+p { max-width:340px; margin:10px auto 24px; font-size:15px; color:#b0c1d0; line-height:1.6; word-break:keep-all; text-wrap:balance; }
+#stage { position:absolute; width:1920px; height:1080px; top:50%; left:50%; overflow:hidden; }
+#guide { position:absolute; left:0; right:0; top:540px; height:2px; background:#00e5ff66; }
+#lines { position:absolute; left:0; right:0; will-change:transform; }
+#lines > * { position:absolute; display:block; white-space:pre; line-height:1; transform-origin:left center; }
+#info { position:absolute; inset:0; }
+#time {
+    position:absolute; left:max(12px,env(safe-area-inset-left)); top:max(10px,env(safe-area-inset-top));
+    font:600 clamp(14px,1.8vw,25px) monospace; background:#101720c9; border-radius:6px; padding:4px 7px;
+}
+#time-label { color:#b4cad6; font:500 .76em sans-serif; }
+#track {
+    position:absolute; right:max(6px,env(safe-area-inset-right)); width:4px; top:5%; height:90%;
+    border-radius:3px; background:#ffffff30;
+}
+#progress { background:#00a3b5; border-radius:3px; }
+#progress::after { content:""; display:block; position:relative; top:100%; left:-2px; width:8px; height:12px; background:#00e5ff; border-radius:5px; transform:translateY(-50%); }
+#tools {
+    position:fixed; bottom:max(16px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+    white-space:nowrap; text-align:center;
+}
+button {
+    font:600 15px sans-serif; padding:12px 22px; min-height:44px; color:#e7fdff; border-radius:12px;
+    border:1px solid #416472; background:#182730ed;
+}
+button:active { background:#225765; }

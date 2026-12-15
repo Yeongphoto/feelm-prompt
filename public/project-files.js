@@ -122,6 +122,7 @@
             take.scriptVersions.forEach(version => version.html = sanitizeScript(version.html));
         });
         closePrompters();
+        window.mobileScreen?.stop();
         input.innerHTML = html;
         window.slideMaterials?.clear();
         normalizeScriptFonts();
