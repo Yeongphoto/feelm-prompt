@@ -14,6 +14,7 @@
     let hasFilename = false;
     let busy = false;
     let error = '';
+    let statusTimer;
 
     function caretAtOffset(offset) {
         const walker = document.createTreeWalker(input, NodeFilter.SHOW_TEXT);
@@ -30,7 +31,7 @@
     }
     function buildProject() {
         const records = JSON.parse(JSON.stringify(takeRecorder.exportData()));
-        const caret = latestTakePoint?.hash === textFingerprint(input.textContent)
+        const caret = latestTakePoint && latestTakePoint.hash === textFingerprint(input.textContent)
             ? caretAtOffset(latestTakePoint.offset) : currentCaret;
         // Saving during playback records a stop at the checkpoint without stopping live playback.
         const active = records.takes.at(-1);
@@ -65,7 +66,14 @@
     // A fresh default document is not an unsaved edit until the user changes it.
     let initialSignature = signature();
     function isDirty() { return signature() !== (savedSignature ?? initialSignature); }
+    // Coalesce typing, selection changes and slider drags. Save/close guards still
+    // compare the live project synchronously, independently of this status label.
+    function queueStatus() {
+        clearTimeout(statusTimer);
+        statusTimer = setTimeout(refreshStatus, 180);
+    }
     function refreshStatus() {
+        clearTimeout(statusTimer);
         if (busy || error) return;
         const currentSignature = signature();
         const dirty = currentSignature !== (savedSignature ?? initialSignature);
@@ -150,7 +158,7 @@
             save: data => { localStorage.setItem(takeStorageKey, JSON.stringify(data)); } });
         autoTakeArmed = true;
         setAlign(settings.align);
-        document.querySelector('.editor-scroll-wrapper').scrollTop = document.querySelector('.editor-scroll-wrapper').scrollHeight * currentEditorRatio;
+        editorLayout.restore(currentCaret, currentEditorRatio);
         createdAt = typeof project.createdAt === 'string' ? project.createdAt : new Date().toISOString();
         publishTakeState();
     }
@@ -287,13 +295,13 @@
         if (event.repeat) return;
         if (key === 'o') loadProject(); else saveProject(event.shiftKey);
     }, true);
-    document.addEventListener('input', () => { error = ''; refreshStatus(); });
+    document.addEventListener('input', () => { error = ''; queueStatus(); });
     document.addEventListener('change', () => { error = ''; refreshStatus(); });
     addEventListener('beforeunload', event => {
         if (takeRecordingEnabled) takeRecorder.persist();
         if (isDirty()) { event.preventDefault(); event.returnValue = ''; }
         else if (takeRecordingEnabled) takeRecorder.end('편집기 종료');
     });
-    window.projectFiles = { buildProject, applyProject, saveProject, loadProject, newProject, isDirty, refreshStatus, sanitizeScript };
+    window.projectFiles = { buildProject, applyProject, saveProject, loadProject, newProject, isDirty, refreshStatus, queueStatus, sanitizeScript };
     refreshStatus();
 })();

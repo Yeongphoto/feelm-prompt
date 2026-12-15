@@ -21,7 +21,7 @@ async function run({ app, editor, prompts, screen, dialog, mobile, output }) {
             localStorage.removeItem('invide.control-room.layout.v1');
             localStorage.removeItem('invide.control-room.layout.v2');
             const input = document.getElementById('scriptInput');
-            input.innerHTML = '<div>' + 'Wrapping text changes between editor and output. '.repeat(35) + '</div><div><b id="caret-target" style="font:bold 12px Georgia;color:rgb(255, 0, 0)">Cursor target</b><br>Next line</div>';
+            input.innerHTML = '<div>' + '한글 문장을 같은 위치에 맞춥니다. Matching lines in both windows. '.repeat(35) + '</div><div><b id="caret-target" style="font:bold 12px Georgia;color:rgb(255, 0, 0)">Cursor target</b><br>Next line</div>';
             input.focus();
             const target = document.getElementById('caret-target').firstChild;
             window.getSelection().setBaseAndExtent(target, 4, target, 4);
@@ -57,15 +57,16 @@ async function run({ app, editor, prompts, screen, dialog, mobile, output }) {
         })()`);
         await waitFor(async () => (await Promise.all([...prompts.keys()].map(caretDistance))).every(distance => distance < 1));
         report.initialCaretCentered = true;
-        assert.equal(await editor.webContents.executeJavaScript("getComputedStyle(document.getElementById('caret-target')).fontSize"), '48px');
+        assert.equal(await editor.webContents.executeJavaScript("getComputedStyle(document.getElementById('caret-target')).fontSize"), '80px');
         assert.match(await editor.webContents.executeJavaScript("getComputedStyle(document.getElementById('caret-target')).fontFamily"), /Malgun Gothic/);
         assert.equal(await editor.webContents.executeJavaScript("getComputedStyle(document.getElementById('caret-target')).fontWeight"), '700');
         assert.equal(await editor.webContents.executeJavaScript("getComputedStyle(document.getElementById('caret-target')).color"), 'rgb(255, 0, 0)');
         await editor.webContents.executeJavaScript("document.getElementById('globalSize').value = 100; updateEditorStyle()");
         await waitFor(async () => (await Promise.all([...prompts.keys()].map(win => win.webContents.executeJavaScript("getComputedStyle(document.getElementById('caret-target')).fontSize === '100px' && getComputedStyle(document.getElementById('caret-target')).fontFamily.includes('Malgun Gothic')")))).every(Boolean));
-        assert.equal(await editor.webContents.executeJavaScript("getComputedStyle(document.getElementById('caret-target')).fontSize"), '48px');
+        assert.equal(await editor.webContents.executeJavaScript("getComputedStyle(document.getElementById('caret-target')).fontSize"), '100px');
+        await require('./editor-smoke.cjs')({editor, director:[...prompts.keys()][0], waitFor, report});
         await editor.webContents.executeJavaScript("document.getElementById('globalSize').value = 80; updateEditorStyle()");
-        report.fixedEditorFont = true;
+        report.sharedEditorFont = true;
 
         assert.deepEqual([...prompts.keys()].map(win => win.promptId), count === 3 ? [1, 2, 3] : count === 2 ? [1, 3] : [1]);
         report.outputIds = [...prompts.keys()].map(win => win.promptId);

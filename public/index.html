@@ -5,7 +5,29 @@
 <link rel="icon" type="image/svg+xml" href="feelm-prompt.svg">
 <link rel="stylesheet" href="app-updates.css">
 <link rel="stylesheet" href="mobile-output.css">
-<title>FEELM PROMPT 1.6.018</title>
+<title>FEELM PROMPT 1.6.019</title>
+<style id="script-layout">
+    .prompt-text {
+        position: relative;
+        padding: 540px 0 1080px;
+        font-family: "Malgun Gothic", sans-serif;
+        color: #fff;
+        word-break: keep-all;
+        overflow-wrap: break-word;
+        white-space: normal;
+    }
+    .prompt-text * {
+        font-family: inherit !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        line-height: inherit !important;
+        font-size: inherit !important;
+    }
+    .prompt-text img { max-width: 100%; height: auto; }
+    .prompt-text [style*="background-color"] {
+        box-shadow: inset 0 0.1em 0 0 black, inset 0 -0.1em 0 0 black !important;
+    }
+</style>
 <style>
     .take-mode { display:inline-flex; align-items:center; gap:9px; margin-left:auto; margin-right:18px; color:#b9c5d0; font-size:13px; cursor:pointer; white-space:nowrap; }
     .take-mode input { accent-color:#00cddd; width:17px; height:17px; margin:0; cursor:pointer; }
@@ -36,7 +58,7 @@
         font-family: 'Pretendard', sans-serif;
         display: flex;
         justify-content: center;
-        padding: 20px;
+        padding: 12px 20px;
         height: 100vh;
         box-sizing: border-box;
         overflow: hidden;
@@ -47,7 +69,7 @@
         max-width: 1500px;
         display: flex;
         flex-direction: column;
-        gap: 20px;
+        gap: 12px;
         height: 100%;
     }
 
@@ -60,7 +82,7 @@
     }
 
     /* 타이틀 네온 글로우 효과 */
-    h1 { margin: 0; font-size: 22px; color: var(--accent-color); text-shadow: 0 2px 10px rgba(0, 229, 255, 0.2); }
+    header h1 { margin: 0; font-size: 22px; color: var(--accent-color); text-shadow: 0 2px 10px rgba(0, 229, 255, 0.2); }
     .ver { font-size: 12px; color: var(--text-dim); }
     /* 글래스모피즘(유리 질감) 카드 효과 */
     .editor-card {
@@ -77,15 +99,20 @@
         overflow: hidden;
     }
 
-    .toolbar {
+    .editor-tools {
+        display: flex;
+        align-items: center;
         background: rgba(30, 30, 35, 0.5);
-        padding: 12px 20px;
+        border-bottom: 1px solid var(--border-color);
+    }
+    .toolbar {
+        flex: 1;
+        padding: 8px 16px;
         display: flex;
         flex-wrap: nowrap;
         gap: 12px;
         overflow-x: auto;
         align-items: center;
-        border-bottom: 1px solid var(--border-color);
     }
 
     .toolbar::-webkit-scrollbar { height: 6px; }
@@ -129,11 +156,38 @@
     }
     input[type="range"] { accent-color: var(--accent-color); padding: 0; }
 
-    .editor-scroll-wrapper {
+    .editor-view {
+        display:flex; align-items:center; gap:12px; padding:0 14px;
+        border-left:1px solid var(--border-color); white-space:nowrap;
+        font:12px Consolas,monospace; color:#aebac6;
+    }
+    #editor-expand { padding:6px; border:0; }
+    #editor-expand svg { width:18px; height:18px; stroke:currentColor; stroke-width:1.8; fill:none; }
+    #editor-expand[aria-pressed="false"] .shrink, #editor-expand[aria-pressed="true"] .expand,
+    #editor-container.expanded > header, #editor-container.expanded .monitor-settings-grid,
+    #editor-container.expanded #slide-materials { display:none !important; }
+    #editor-container.expanded .action-area { border:0; padding-top:0; }
+    .editor-viewport {
         flex: 1;
-        overflow-y: auto;
-        cursor: default; 
-        width: 100%;
+        position:relative; min-height:0; overflow:clip;
+        background:#0e1014;
+    }
+    .editor-frame {
+        position:absolute; left:50%; top:50%;
+        width:1920px; height:1080px;
+        transform-origin:top left;
+        transform:scale(var(--editor-scale,0.5)) translate(-50%,-50%);
+        background:black;
+        outline:2px solid #333941;
+    }
+    .editor-frame::after {
+        content:""; position:absolute; top:540px; left:0; width:100%; height:2px;
+        background:rgba(0,229,255,.4); pointer-events:none;
+    }
+    .editor-scroll-wrapper {
+        /* Keep the scrollbar outside the 1920px text layout, even at zero margins. */
+        width:1936px; height:1080px; overflow:hidden scroll;
+        overflow-anchor:none; overscroll-behavior:contain;
     }
     
     .editor-scroll-wrapper::-webkit-scrollbar { width: 16px; }
@@ -141,40 +195,19 @@
     .editor-scroll-wrapper::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 8px; border: 4px solid var(--card-bg); }
     .editor-scroll-wrapper::-webkit-scrollbar-thumb:hover { background: rgba(0, 229, 255, 0.3); }
 
-    #scriptInput {
-        font-family: "Malgun Gothic", sans-serif !important;
-        font-size: 48px !important;
-        width: 100%; 
-        min-height: 100%; 
-        padding: 40px;
-        color: #fff; line-height: 1.4;
-        outline: none; box-sizing: border-box;
-        background: transparent;
-        cursor: text; 
-    }
-    
-    #scriptInput * {
-        font-family: inherit !important;
-        margin: 0 !important;
-        padding: 0 !important;
-        line-height: inherit !important;
-        font-size: inherit !important;
-    }
-
-    #scriptInput [style*="background-color"] {
-        box-shadow: inset 0 0.1em 0 0 var(--card-bg), inset 0 -0.1em 0 0 var(--card-bg) !important;
-    }
+    .editor-page { width:1920px; }
+    #scriptInput { outline:none; cursor:text; caret-color:var(--accent-color); }
 
     /* 하단 바 글래스모피즘 적용 */
     .bottom-bar {
         display: flex;
         flex-direction: column;
-        gap: 15px;
+        gap: 8px;
         background: var(--card-bg);
         backdrop-filter: blur(16px);
         -webkit-backdrop-filter: blur(16px);
         box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
-        padding: 20px;
+        padding: 12px 16px;
         border-radius: 12px;
         border: 1px solid var(--border-color);
     }
@@ -182,12 +215,12 @@
     .monitor-settings-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: 20px;
+        gap: 12px;
     }
 
     .mon-panel {
         background: rgba(20, 20, 25, 0.5);
-        padding: 15px;
+        padding: 10px 12px;
         border-radius: 8px;
         border: 1px solid rgba(255, 255, 255, 0.05);
         box-shadow: inset 0 2px 10px rgba(0,0,0,0.1);
@@ -197,9 +230,7 @@
         display: flex;
         align-items: center;
         gap: 10px;
-        margin-bottom: 12px;
-        padding-bottom: 8px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        margin-bottom: 6px;
     }
 
     .mon-header strong { font-size: 14px; color: var(--accent-color); }
@@ -212,7 +243,7 @@
         justify-content: space-between;
         align-items: center;
         border-top: 1px solid rgba(255, 255, 255, 0.05);
-        padding-top: 15px;
+        padding-top: 8px;
     }
 
     /* START 버튼 네온 글로우 효과 및 트랜지션 */
@@ -246,6 +277,24 @@
     #project-status[data-state="error"] { color:#ff7d8d; white-space:normal; }
     
     input[type="checkbox"] { accent-color: var(--accent-color); width: 16px; height: 16px; }
+    @media (min-width:1370px) {
+        .mon-panel { display:flex; align-items:center; justify-content:space-between; }
+        .mon-header { margin:0; gap:6px; }
+    }
+    @media (max-width:1369px) {
+        .mon-options { gap:6px; }
+        .mon-options label { font-size:12px; gap:2px; }
+        .editor-view { gap:6px; padding:0 8px; }
+    }
+    @media (max-height:800px), (max-width:1100px) {
+        body { padding:6px 10px; }
+        #editor-container, .bottom-bar { gap:6px; }
+        header { padding-bottom:5px; }
+        .bottom-bar, .mon-panel, .project-bar, .toolbar { padding:6px 10px; }
+        .action-area { padding-top:6px; }
+        .open-btn { padding:8px 28px; }
+        .editor-view span { display:none; }
+    }
 </style>
 </head>
 <body>
@@ -260,7 +309,7 @@
             모바일 화면<span id="mobile-count" hidden></span>
         </button>
         <div id="app-updates" hidden><span role="status" aria-live="polite"></span><button type="button" data-details>업데이트 안내</button></div>
-        <span class="ver">Editor Ver 1.6.018</span>
+        <span class="ver">Editor Ver 1.6.019</span>
     </header>
 
     <div class="editor-card">
@@ -283,6 +332,7 @@
             </div>
             <div class="project-info"><span id="project-name">제목 없음.prt</span><span id="project-status" role="status" aria-live="polite">저장 전</span><span id="image-status" role="status" aria-live="polite"></span></div>
         </div>
+        <div class="editor-tools">
         <div class="toolbar">
             <div class="tool-group">
                 <button class="tool-btn" onclick="applyFormat('bold')"><b>B</b></button>
@@ -302,7 +352,7 @@
             <div class="divider"></div>
             
             <div class="tool-group">
-                <strong style="color:var(--accent-color); font-size:12px; margin-right:4px;">출력</strong>
+                <strong style="color:var(--accent-color); font-size:12px; margin-right:4px;">대본</strong>
                 
                 <button class="tool-btn align-btn active" id="alignLeftBtn" onclick="setAlign('left')" title="좌측 정렬">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 21h18v-2H3v2zm0-4h12v-2H3v2zm0-4h18v-2H3v2zm0-4h12V7H3v2zm0-6v2h18V3H3z"/></svg>
@@ -322,20 +372,37 @@
                 <input type="range" id="globalHeight" min="0.4" max="2.0" step="0.1" value="1.2" style="width:96px;" title="줄 간격" oninput="updateEditorStyle()">
                 <span id="heightVal" class="val-label">1.2</span>
                 
-                <span class="tool-label" style="margin-left:4px;">들여쓰기</span>
-                <input type="range" id="globalMargin" min="0" max="40" value="10" style="width:96px;" title="들여쓰기" oninput="updateEditorStyle()">
+                <span class="tool-label" style="margin-left:4px;">좌우 여백</span>
+                <input type="range" id="globalMargin" min="0" max="40" value="10" style="width:96px;" title="좌우 여백 (%)" oninput="updateEditorStyle()">
                 <span id="marginVal" class="val-label">10</span>
             </div>
         </div>
 
-        <div class="editor-scroll-wrapper">
-            <div id="scriptInput" contenteditable="true" spellcheck="false">
+        <div class="editor-view">
+            <span>1920 × 1080 · <b id="editor-zoom"></b></span>
+            <button id="editor-expand" type="button" class="tool-btn" aria-pressed="false" aria-label="편집 영역 확대" title="편집 영역 확대">
+                <svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
+                    <path class="expand" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
+                    <path class="shrink" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>
+                </svg>
+            </button>
+        </div>
+        </div>
+
+        <div class="editor-viewport">
+          <div class="editor-frame">
+           <div class="editor-scroll-wrapper">
+            <div class="editor-page">
+            <div id="scriptInput" class="prompt-text" contenteditable="true" spellcheck="false" aria-label="대본 편집" role="textbox" aria-multiline="true">
                 ※프롬프터 사용법<br>
                 1) 내용을 작성하고 START를 누르면 작동창이 전체 화면으로 팝업 됩니다.<br>
                 2) 듀얼 모니터를 지원합니다. (단독 방향 수정)<br>
                 3) [방향키]와 [스페이스]로 수동으로 작동시킬 수 있습니다.<br>
                 4) 저장·다른 이름으로 저장·불러오기로 대본과 기록을 하나의 프로젝트 파일로 관리합니다.
             </div>
+            </div>
+           </div>
+          </div>
         </div>
     </div>
 
@@ -387,6 +454,7 @@
 <script src="control-room.js"></script>
 <script src="project-format.js"></script>
 <script src="playback-clock.js"></script>
+<script src="editor-layout.js"></script>
 <script>
 // ---------------------------------------------
 // [추가] 마우스 우클릭(컨텍스트 메뉴) 방지 잠금
@@ -436,7 +504,10 @@ function publishTakeState() {
 }
 let takeSaveTick = 0;
 setInterval(() => {
-    if (++takeSaveTick % 4 === 0) { if (takeRecordingEnabled && takeRecorder.isRecording()) takeRecorder.persist(); window.projectFiles?.refreshStatus(); }
+    if (++takeSaveTick % 4 === 0) {
+        if (takeRecordingEnabled && takeRecorder.isRecording()) takeRecorder.persist();
+        if (childWindows.length && document.getElementById('project-status').dataset.state !== 'dirty') window.projectFiles?.refreshStatus();
+    }
     publishTakeState();
 }, 250);
 function exportTakeRecords() {
@@ -459,6 +530,7 @@ function updatePlaybackController() {
     if (takeRecordingEnabled) takeRecorder.setPlayback(playbackState);
     updateTakeModeControl();
     window.mobileScreen?.syncOutput();
+    window.projectFiles?.queueStatus();
 
 }
 updatePlaybackController();
@@ -477,6 +549,7 @@ function setAlign(align) {
     if(align === 'center') document.getElementById('alignCenterBtn').classList.add('active');
     if(align === 'right') document.getElementById('alignRightBtn').classList.add('active');
     updateEditorStyle();
+    window.projectFiles?.queueStatus();
 }
 
 function saveSelection() {
@@ -507,54 +580,55 @@ function applyColor(cmd, val) {
     saveSelection();
 }
 
-function updateEditorStyle() {
-    const el = document.getElementById('scriptInput');
-    
-    const sizeVal = parseFloat(document.getElementById('globalSize').value);
-    const outSize = isNaN(sizeVal) ? 80 : sizeVal;
-    
-    const lh = document.getElementById('globalHeight').value;
-    
-    const marginVal = parseFloat(document.getElementById('globalMargin').value);
-    const marginPercent = isNaN(marginVal) ? 10 : marginVal;
-    
-    document.getElementById('sizeVal').innerText = outSize;
-    document.getElementById('heightVal').innerText = lh;
-    document.getElementById('marginVal').innerText = marginPercent;
-    
-    el.style.paddingLeft = marginPercent + '%';
-    el.style.paddingRight = marginPercent + '%';
-    
-    el.style.fontSize = '48px';
-    el.style.textAlign = currentAlign;
-    el.style.lineHeight = lh;
-
-    broadcastCommand('updateStyle', { size: outSize, align: currentAlign, lh: lh, margin: marginPercent });
+function promptStyle() {
+    return {
+        size: document.getElementById('globalSize').valueAsNumber,
+        lh: document.getElementById('globalHeight').valueAsNumber,
+        margin: document.getElementById('globalMargin').valueAsNumber,
+        align: currentAlign
+    };
 }
 
-function updateEditorRatio() {
+function updateEditorStyle() {
+    const style = promptStyle();
+    document.getElementById('sizeVal').textContent = style.size;
+    document.getElementById('heightVal').textContent = style.lh;
+    document.getElementById('marginVal').textContent = style.margin + '%';
+    if (childWindows.length) applyPromptStyle(document.getElementById('scriptInput'), style);
+    else editorLayout.restyle(style, currentCaret);
+    broadcastCommand('updateStyle', style);
+}
+
+function updateEditorRatio(contentChanged = false) {
     const input = document.getElementById('scriptInput');
     const sel = window.getSelection();
-    if (!sel.focusNode || !input.contains(sel.focusNode)) return;
-    const path = [];
-    let node = sel.focusNode;
-    while (node !== input) {
-        path.unshift(Array.prototype.indexOf.call(node.parentNode.childNodes, node));
-        node = node.parentNode;
+    if (sel.focusNode && input.contains(sel.focusNode)) {
+        const path = [];
+        let node = sel.focusNode;
+        while (node !== input) {
+            path.unshift(Array.prototype.indexOf.call(node.parentNode.childNodes, node));
+            node = node.parentNode;
+        }
+        if (!contentChanged && currentCaret?.offset === sel.focusOffset &&
+            currentCaret.path.length === path.length && path.every((value,i) => currentCaret.path[i] === value)) return;
+        currentCaret = { path, offset: sel.focusOffset };
+    } else if (!contentChanged) {
+        return;
     }
-    currentCaret = { path, offset: sel.focusOffset };
-    broadcastCommand('syncCaret', { caret: currentCaret, html: input.innerHTML });
+    if (!contentChanged) window.projectFiles?.queueStatus();
+    if (!childWindows.length) return;
+    const change = { caret: currentCaret };
+    if (contentChanged) change.html = input.innerHTML;
+    broadcastCommand('syncCaret', change);
 }
 
-const resizeObserver = new ResizeObserver(() => updateEditorStyle());
-resizeObserver.observe(document.getElementById('editor-container'));
 updateEditorStyle();
 document.addEventListener('selectionchange', () => {
     if (document.activeElement === document.getElementById('scriptInput')) updateEditorRatio();
 });
 function normalizeScriptFonts() {
     const input = document.getElementById('scriptInput');
-    input.querySelectorAll('*').forEach(node => {
+    input.querySelectorAll('[style*="font" i], [face], font[size]').forEach(node => {
         const weight = node.style.fontWeight;
         const italic = node.style.fontStyle;
         ['font', 'font-family', 'font-size', 'font-size-adjust'].forEach(property => node.style.removeProperty(property));
@@ -564,19 +638,14 @@ function normalizeScriptFonts() {
         if (node.tagName === 'FONT') node.removeAttribute('size');
     });
 }
-document.getElementById('scriptInput').addEventListener('input', () => {
-    normalizeScriptFonts();
-    updateEditorRatio();
+document.getElementById('scriptInput').addEventListener('input', event => {
+    // Plain typing, IME composition and deletion cannot introduce external fonts.
+    if (!/^(insert(Text|CompositionText|Paragraph|LineBreak)$|delete)/.test(event.inputType)) normalizeScriptFonts();
+    updateEditorRatio(true);
 });
 
-document.getElementById('scriptInput').addEventListener('keyup', () => { 
-    saveSelection(); 
-    updateEditorRatio(); 
-});
-document.getElementById('scriptInput').addEventListener('mouseup', () => { 
-    saveSelection(); 
-    updateEditorRatio(); 
-});
+document.getElementById('scriptInput').addEventListener('keyup', saveSelection);
+document.getElementById('scriptInput').addEventListener('mouseup', saveSelection);
 
 async function saveScript() {
     try { await window.scriptImages.prepare(); }
@@ -632,9 +701,10 @@ async function loadTextScript(event) {
             if (line) row.textContent = line; else row.appendChild(document.createElement('br'));
             return row;
         }));
-        normalizeScriptFonts(); savedSelection = null; currentCaret = null;
+        savedSelection = null; currentCaret = null; currentEditorRatio = 0;
+        window.getSelection().removeAllRanges();
+        editorLayout.follow(0);
         input.dispatchEvent(new Event('input', {bubbles:true}));
-        broadcastCommand('syncCaret', {caret:null, html:input.innerHTML});
         window.projectFiles.refreshStatus();
         return true;
     } catch (cause) { alert('TXT 불러오기 실패: ' + cause.message); return false; }
@@ -650,7 +720,9 @@ function loadScript(event) {
         window.scriptImages.cancel();
         document.getElementById('scriptInput').innerHTML = window.projectFiles.sanitizeScript(e.target.result);
         normalizeScriptFonts();
-        savedSelection = null; currentCaret = null;
+        savedSelection = null; currentCaret = null; currentEditorRatio = 0;
+        window.getSelection().removeAllRanges();
+        editorLayout.follow(0);
         const input = document.getElementById('scriptInput');
         broadcastCommand('syncCaret', {caret:null, html:input.innerHTML});
         window.projectFiles.refreshStatus();
@@ -689,16 +761,7 @@ async function startPrompter() {
         { use: document.getElementById('useMon3').checked, id: 3, mx: document.getElementById('m3X').checked, my: document.getElementById('m3Y').checked }
     ];
 
-    const align = currentAlign;
-    
-    const sizeVal = parseFloat(document.getElementById('globalSize').value);
-    const size = isNaN(sizeVal) ? 80 : sizeVal;
-    
-    const lh = document.getElementById('globalHeight').value;
-    
-    const marginVal = parseFloat(document.getElementById('globalMargin').value);
-    const margin = isNaN(marginVal) ? 10 : marginVal;
-    
+    const style = promptStyle();
     const rawContent = document.getElementById('scriptInput').innerHTML;
     const safeContent = rawContent.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
     
@@ -758,11 +821,12 @@ async function startPrompter() {
             win.prompterScreen = target;
             childWindows.push(win);
             win.document.write(`
-<html>
+<!doctype html>
+<html lang="ko">
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.018</title>
+    <title>VI MONITOR ${mon.id} — 1.6.019</title>
     <style>
-        img { max-width:100%; height:auto; }
+        ${document.getElementById('script-layout').textContent}
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
         body { user-select:none; -webkit-user-select:none; touch-action:none; cursor:grab; }
         body.dragging { cursor:grabbing; }
@@ -771,22 +835,7 @@ async function startPrompter() {
             position: absolute; top: 0; left: 0; width: 1920px; height: 1080px;
             transform: scaleX(${mon.mx ? -1 : 1}) scaleY(${mon.my ? -1 : 1});
         }
-        #tele {
-            position:absolute; width:${100 - (margin * 2)}%; left:${margin}%;
-            font-size:${size}px; line-height:${lh}; text-align:${align};
-            word-break:keep-all; white-space:normal; padding-top:540px; padding-bottom:1080px;
-            top: 0;
-        }
-        #tele * {
-            font-family: inherit !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            line-height: inherit !important;
-            font-size: inherit !important;
-        }
-        #tele [style*="background-color"] {
-            box-shadow: inset 0 0.1em 0 0 black, inset 0 -0.1em 0 0 black !important;
-        }
+        #tele { position:absolute; top:0; }
         #guide { position:absolute; top:540px; left:0; width:100%; height:2px; background:rgba(0,229,255,0.4); z-index:100; pointer-events:none; }
         #fullscreen-button { position:fixed; top:68px; right:12px; z-index:101; padding:8px 12px; background:#222; color:white; border:1px solid #666; cursor:pointer; }
         #prompt-close { position:fixed; top:4px; right:26px; z-index:104; width:28px; height:28px; display:flex; align-items:center; justify-content:center; padding:0; border:0; background:transparent; color:#9aa4ae; cursor:pointer; }
@@ -805,7 +854,7 @@ async function startPrompter() {
     <div id="stage">
     <div class="flip-container">
         <div id="guide"></div>
-        <div id="tele">${safeContent}</div>
+        <div id="tele" class="prompt-text">${safeContent}</div>
     </div>
     </div>
     <button id="fullscreen-button" type="button">전체화면 (모든 창)</button>
@@ -862,32 +911,13 @@ async function startPrompter() {
         const motion = createPlaybackClock();
         const isPositionLeader = ${mon.id === config.find(item=>item.use)?.id};
         const el = document.getElementById("tele");
+        const applyPromptStyle = ${applyPromptStyle.toString()};
+        const promptCaretRect = ${promptCaretRect.toString()};
+        applyPromptStyle(el, ${JSON.stringify(style)});
         let caretAnchor = ${startCaret};
         function alignCaret(caret) {
-            if (!caret) return;
-            let node = el;
-            for (const index of caret.path) {
-                node = node.childNodes[index];
-                if (!node) return;
-            }
-            const range = document.createRange();
-            const length = node.nodeType === Node.TEXT_NODE ? node.length : node.childNodes.length;
-            const offset = Math.min(caret.offset, length);
-            range.setStart(node, offset);
-            range.collapse(true);
-            if (node.nodeType === Node.TEXT_NODE && length) {
-                range.setStart(node, Math.min(offset, length - 1));
-                range.setEnd(node, Math.min(offset + 1, length));
-            }
-            let rect = range.getClientRects()[0];
-            if (!rect || !rect.height) {
-                const adjacent = node.childNodes && (node.childNodes[offset] || node.childNodes[offset - 1]);
-                if (adjacent) {
-                    range.selectNode(adjacent);
-                    rect = range.getClientRects()[0];
-                }
-            }
-            if (!rect || !rect.height) return;
+            const rect = promptCaretRect(el, caret);
+            if (!rect) return;
             const scale = stage.getBoundingClientRect().width / 1920;
             const bounds = el.getBoundingClientRect();
             const center = (rect.top + rect.bottom) / 2;
@@ -1217,17 +1247,15 @@ async function startPrompter() {
             
             if(cmd === 'updateStyle' && val) {
                 markerLayoutDirty=true;
-                el.style.fontSize = val.size + "px";
-                el.style.textAlign = val.align;
-                el.style.lineHeight = val.lh;
-                el.style.width = (100 - (val.margin * 2)) + "%";
-                el.style.left = val.margin + "%";
+                applyPromptStyle(el, val);
                 if (!playing) alignCaret(caretAnchor);
                 if (isPositionLeader) window.opener?.mobileScreen?.styleChanged();
             }
             if(cmd === 'syncCaret' && val) {
-                markerLayoutDirty=true;
-                if (el.innerHTML !== val.html) el.innerHTML = val.html;
+                if (typeof val.html === 'string' && el.innerHTML !== val.html) {
+                    markerLayoutDirty=true;
+                    el.innerHTML = val.html;
+                }
                 alignCaret(val.caret);
             }
             
@@ -1371,9 +1399,9 @@ function beginTakeRecording() {
 function broadcastCommand(cmd, val = null, source = null, requestedAt = undefined) {
     if (cmd === 'dragPosition' && Number.isFinite(val?.pos)) playbackClock.seek(val.pos);
     if (cmd === 'spaceToggle') cmd = 'toggle';
-    if (takeRecordingEnabled && cmd === 'syncCaret') {
+    if (takeRecordingEnabled && cmd === 'syncCaret' && typeof val?.html === 'string') {
         const input = document.getElementById('scriptInput');
-        takeRecorder.setScript(input.innerHTML,input.textContent);
+        takeRecorder.setScript(val.html,input.textContent);
     }
     if (takeRecordingEnabled && ['syncCaret', 'dragPosition', 'stepUp', 'stepDown'].includes(cmd)) takeRecorder.mark(cmd, cmd === 'syncCaret' ? {caret:val?.caret} : val);
     childWindows = childWindows.filter(win => !win.closed);
@@ -1491,10 +1519,9 @@ window.addEventListener("message", (e) => {
                 window.mobileScreen?.motionChanged();
                 childWindows.forEach(win=>{ if(!win.closed) win.postMessage({cmd:'positionAnchor',val:anchor},'*'); });
             }
-            const wrapper = document.querySelector('.editor-scroll-wrapper');
             const input = document.getElementById('scriptInput');
-            if (document.activeElement !== input) {
-                wrapper.scrollTop = wrapper.scrollHeight * e.data.ratio;
+            if (document.activeElement !== input || !document.hasFocus()) {
+                editorLayout.follow(e.data.pos);
                 currentEditorRatio = e.data.ratio; 
             }
         } else {

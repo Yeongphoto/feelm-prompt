@@ -100,7 +100,7 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
             mirror:document.getElementById('m3Y').checked,dirty:projectFiles.isDirty()})`);
         const latest = JSON.parse(original).records.takes.at(-1);
         assert.equal(restored.html, saved.script.html); assert.equal(restored.align, 'center');
-        assert.equal(restored.size,96); assert.equal(restored.editorSize,'48px');
+        assert.equal(restored.size,96); assert.equal(restored.editorSize,'96px');
         assert.equal(restored.speed, 1.5); assert.equal(restored.playing, false); assert.equal(restored.recording, false);
         assert.equal(restored.duration, latest.durationMs); assert.equal(restored.markers, latest.markers.length);
         assert.equal(restored.mirror, true); assert.equal(restored.dirty, false);
@@ -111,6 +111,43 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         // A renderer without preload exercises the exact web file-handle path and common file format.
         web = new BrowserWindow({ show: false, width: 1440, height: 960, webPreferences: { contextIsolation: true, sandbox: true } });
         await web.loadFile(path.join(__dirname, '..', 'public', 'index.html'));
+        const webEdit = code => web.webContents.executeJavaScript(code);
+        const settle = () => webEdit('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+        web.setContentSize(900, 560);
+        await settle();
+        await webEdit(`(() => {
+            const input = document.getElementById('scriptInput');
+            input.innerHTML = Array.from({length:240}, (_,i) => '<div>테스트 ' + i + ' 번째 줄입니다.</div>').join('');
+            input.focus();
+            window.getSelection().collapse(input.firstChild.firstChild, 2);
+            updateEditorRatio();
+            document.querySelector('.editor-scroll-wrapper').scrollTop = 120 * 96 + 48;
+        })()`);
+        await settle();
+        const checkLine = `(() => {
+            const frame = document.querySelector('.editor-frame').getBoundingClientRect();
+            const text = document.getElementById('scriptInput');
+            const line = text.children[120].getBoundingClientRect();
+            return { fits:frame.top>0 && frame.bottom<innerHeight && frame.left>=0 && frame.right<=innerWidth,
+                height:frame.height, centered:Math.abs(line.top+line.bottom-frame.top-frame.bottom)<3,
+                offset:currentCaret.offset, textHeight:text.offsetHeight };
+        })()`;
+        assert.equal((await webEdit(checkLine)).centered, true);
+        await webEdit("document.getElementById('globalSize').value = 110; updateEditorStyle()");
+        await settle();
+        const compact = await webEdit(checkLine);
+        assert.ok(compact.centered && compact.fits && compact.height > 150 && compact.offset === 2, JSON.stringify(compact));
+        await webEdit("document.getElementById('editor-expand').click()");
+        await settle();
+        const expanded = await webEdit(checkLine);
+        assert.ok(expanded.centered && expanded.fits && expanded.height > compact.height);
+        assert.equal(compact.textHeight, expanded.textHeight);
+        await webEdit("document.getElementById('editor-expand').click()");
+        web.setContentSize(1440, 920);
+        await settle();
+        const large = await webEdit(checkLine);
+        assert.ok(large.centered && large.fits && large.textHeight === compact.textHeight);
+        report.editorResizeAndScrolledLine = true;
         assert.equal(await web.webContents.executeJavaScript(`slideMaterials.load(new File([${JSON.stringify(require('./slides-smoke.cjs').fixture())}],'web.pdf'))`),true);
         assert.equal(await web.webContents.executeJavaScript('slideMaterials.turn(1)'),true);
         await web.webContents.executeJavaScript('slideMaterials.clear()');
@@ -135,6 +172,10 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         assert.equal(await web.webContents.executeJavaScript('projectFiles.loadProject()'), true);
         assert.equal(await web.webContents.executeJavaScript('document.getElementById("scriptInput").textContent'), '프로젝트 대본 한글두 번째 줄');
         assert.equal(await web.webContents.executeJavaScript('Number(document.getElementById("globalSize").value)'),96);
+        assert.deepEqual(await web.webContents.executeJavaScript(`(() => {
+            const el = document.getElementById('scriptInput'), css = getComputedStyle(el);
+            return [css.fontSize, css.lineHeight, css.textAlign, el.style.left, el.style.width];
+        })()`), ['96px', '144px', 'center', '12%', '76%']);
         assert.equal(await web.webContents.executeJavaScript('projectFiles.saveProject()'), true);
         assert.equal(await web.webContents.executeJavaScript('webPickerCount'), 0, 'Save must overwrite the opened web file');
         assert.equal(await web.webContents.executeJavaScript('projectFiles.saveProject(true)'), true);
