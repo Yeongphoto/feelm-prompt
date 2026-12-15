@@ -2,42 +2,47 @@
 
 Put your script on a teleprompter, a second monitor, or a tablet and control playback from your PC.
 
-**Interface languages from source version 1.6.022** · 한국어 · English · 日本語 · 简体中文 · Español
+**Interface languages** · 한국어 · English · 日本語 · 简体中文 · Español
 
-[Download for Windows x64](https://github.com/Yeongphoto/feelm-prompt/releases/latest) · [Get the source](https://github.com/Yeongphoto/feelm-prompt/archive/refs/heads/main.zip) · [한국어 안내](#한국어-안내) · [MIT license](LICENSE)
+[Open the web editor](https://invide-teleprompter.web.app/) · [Windows x64 Setup](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.22/FEELM-PROMPT-1.6.022-x64-Setup.exe) · [Portable ZIP](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.22/FEELM-PROMPT-1.6.022-x64-Portable.zip) · [1.6.022 release notes](https://github.com/Yeongphoto/feelm-prompt/releases/tag/v1.6.22)
 
-**Release status** — The [1.6.021 Windows release](https://github.com/Yeongphoto/feelm-prompt/releases/tag/v1.6.21) has a Korean interface only. To try all five languages now, run version 1.6.022 from source. This change has not been deployed to the hosted web app or distributed through automatic updates.
+[Get the source](https://github.com/Yeongphoto/feelm-prompt/archive/refs/heads/main.zip) · [한국어 안내](#한국어-안내) · [MIT license](LICENSE)
 
 ## Quick start
 
-1. **Windows download** — Run the Setup installer or extract the Portable ZIP and open `FEELM PROMPT.exe`. For the multilingual version, follow the source instructions below.
-2. Replace the sample script with your text. Keep **MONITOR 1** on for the director controls. For a second display, enable **MONITOR 2** and choose horizontal or vertical mirroring if needed.
-3. Click **START**. In the output window, press **Space** to play or pause, **← / →** to adjust speed, **↑ / ↓** to move one line, and **Esc** to close the outputs.
+1. Open the **web editor** in Chrome or Edge, or run the **Windows x64 Setup** installer. For **Portable**, extract the entire ZIP and open `FEELM PROMPT.exe`.
+2. Choose **Language** next to the globe at the top of the editor. The web editor and Windows app each remember your choice. The controls and connected displays change language while your script stays as written.
+3. Replace the sample script with your text. Keep **MONITOR 1** on for the director controls. For a second display, enable **MONITOR 2** and choose horizontal or vertical mirroring if needed.
+4. Click **START**. On the web, allow pop-ups and window management when prompted. In the output window, press **Space** to play or pause, **← / →** to adjust speed, **↑ / ↓** to move one line, and **Esc** to close the outputs.
+
+![FEELM PROMPT 1.6.022 Windows editor with an English sample script, display controls and mobile pairing](Docs/images/editor-en-1.6.022.png)
 
 **Phone or tablet** — In the Windows app, choose **Pair mobile** (모바일 연결) under **MONITOR 3**, then **Create QR code** (QR 만들기). Scan with a device on the **same trusted private network** as your PC. Click **Done** (완료), then **START**. This read-only display uses an unencrypted local connection. Disconnect it when finished.
 
-### Run the five-language version from source
+**Windows updates** — Setup installations from 1.6.015 onward download updates automatically. Save your work and close the outputs before restarting to apply an update. For 1.6.014 or earlier, run the current Setup once. For Portable, download and extract the new ZIP.
+
+### Run from source
 
 Install [Node.js](https://nodejs.org/) 22.12 or newer. Extract the source ZIP, open a terminal in the folder containing `package.json`, and run `npm ci` once. Then choose your platform.
 
 - **Windows app** — Run `npm run desktop`.
 - **Web editor** — Run `npm run dev` and open [localhost:5000](http://127.0.0.1:5000/) in Chrome or Edge. Allow pop-ups and window management when prompted. Mobile pairing requires the Windows app.
 
-Choose **Language** next to the globe at the top of the editor. Your device remembers the choice. Switching changes the controls and connected displays while keeping your script in its original language.
-
-![FEELM PROMPT 1.6.022 Windows editor with an English sample script, display controls and mobile pairing](Docs/images/editor-en-1.6.022.png)
-
 ## 한국어 안내
 
-FEELM PROMPT는 웹과 Windows에서 사용할 수 있는 오픈소스 프롬프터입니다. [MIT 라이선스](LICENSE) · [Windows 다운로드](https://github.com/Yeongphoto/feelm-prompt/releases)
+FEELM PROMPT는 웹과 Windows에서 사용할 수 있는 오픈소스 프롬프터입니다. [MIT 라이선스](LICENSE)
+
+[웹 편집기 열기](https://invide-teleprompter.web.app/) · [Windows x64 설치판](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.22/FEELM-PROMPT-1.6.022-x64-Setup.exe) · [포터블 ZIP](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.22/FEELM-PROMPT-1.6.022-x64-Portable.zip) · [1.6.022 릴리스 안내](https://github.com/Yeongphoto/feelm-prompt/releases/tag/v1.6.22)
+
+**1.6.022**부터 웹과 Windows 앱에서 상단 지구본 옆 **언어** 메뉴로 한국어, English, 日本語, 简体中文, Español을 선택할 수 있습니다. 처음에는 기기 언어를 사용하며 지원하지 않는 언어인 경우 영어로 시작합니다. 선택한 언어는 웹과 앱에 각각 저장되며 대본과 프로젝트 파일에는 영향을 주지 않습니다.
+
+설치판은 Setup 파일을 실행하고 안내에 따라 설치하세요. 포터블은 ZIP 전체를 풀고 `FEELM PROMPT.exe`를 실행하세요.
 
 **모바일 보조 화면**을 사용하려면 Windows 앱 오른쪽 MONITOR 3 아래에서 **모바일 연결 → QR 만들기**를 누르고 같은 네트워크에 연결된 휴대폰이나 태블릿으로 스캔하세요. PC에서 **완료 → START**를 누르면 대본이 표시됩니다. 연결은 암호화되지 않으므로 신뢰하는 개인 네트워크에서만 사용하세요. [연결 및 사용 안내](Docs/모바일_보조화면.md)
 
 **주소창 없이 보기**는 연결된 모바일의 대기 화면이나 대본을 한 번 탭하세요. 전체 화면을 지원하지 않는 iPhone에서는 Safari의 **공유 → 홈 화면에 추가 → 웹 앱으로 열기**를 사용하세요. 홈 화면에서 실행한 앱은 PC의 QR을 다시 촬영해 연결할 수 있습니다.
 
 1.6.014부터 모니터1의 작은 자료창에서 출력 모니터의 자료를 켜거나 끄고 페이지를 넘길 수 있습니다. 출력 대본 위의 마우스 휠은 재생·정지 상태를 유지하며 위치를 옮깁니다. 자료는 임시로 열리며 .prt에는 저장되지 않습니다. [사용 안내](Docs/PDF_강의자료.md)
-
-현재 소스 버전은 **1.6.022**(내부 패키지 1.6.22)입니다. 상단 지구본 옆 **언어** 메뉴에서 한국어, English, 日本語, 简体中文, Español을 선택하세요. 지원하는 기기 언어로 시작하며 해당 언어가 없으면 영어로 시작합니다. 선택한 언어는 웹과 앱에 각각 저장되며 대본과 프로젝트 파일에는 영향을 주지 않습니다. 1.6.021 다운로드에는 언어 메뉴가 없습니다. 위의 소스 실행 방법을 이용하세요.
 
 속도는 -1~5, 0.5 단위이며 기존 속도 1의 이동량은 새 속도 2에 해당합니다. 0은 일시정지이고 Space/재생 버튼으로 0.5 재생을 시작합니다. 음수는 역재생입니다. 변경 내역은 [CHANGELOG.md](CHANGELOG.md), 버전 관리 규칙은 [AGENTS.md](AGENTS.md)를 참고하세요. `npm run version:sync`는 패키지 버전에서 화면 표시와 배포 파일명을 맞추며 앱 빌드와 운영 배포 전에 자동 실행됩니다.
 
@@ -62,7 +67,7 @@ FEELM PROMPT는 웹과 Windows에서 사용할 수 있는 오픈소스 프롬프
 
 상단 **업데이트 안내**에서 이번 버전의 변경 내용을 확인할 수 있습니다(1.6.003). 새 버전의 설명·다운로드 진행률·재시작 적용도 같은 창에서 제공합니다.
 
-1.6.015부터 **Setup으로 설치한 앱**은 이 저장소의 새 버전을 자동 확인·다운로드합니다. 1.6.014 이하의 설치형 앱은 새 저장소에 Setup이 게시되면 한 번 수동으로 설치하세요. 다운로드 후 상단 ‘재시작하여 업데이트’를 누르면 적용합니다. 포터블 ZIP은 수동으로 교체합니다. [릴리즈·관리 절차](Docs/GitHub_자동업데이트.md) · [이전 버전 다운로드](https://github.com/Yeongphoto/invide-teleprompter-releases/releases)
+1.6.015부터 **Setup으로 설치한 앱**은 이 저장소의 새 버전을 자동으로 확인하고 다운로드합니다. 1.6.014 이하의 설치판을 사용한다면 [최신 릴리스](https://github.com/Yeongphoto/feelm-prompt/releases/latest)에서 Setup을 내려받아 한 번 수동으로 설치하세요. 자동 다운로드가 끝나면 프로젝트를 저장하고 출력창을 닫은 뒤 상단의 ‘재시작하여 업데이트’를 누르세요. 포터블은 새 ZIP을 내려받아 수동으로 교체하세요. [릴리스·관리 절차](Docs/GitHub_자동업데이트.md) · [이전 버전 아카이브](https://github.com/Yeongphoto/invide-teleprompter-releases/releases)
 
 ## 제작 기획
 
