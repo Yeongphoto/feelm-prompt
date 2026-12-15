@@ -2,7 +2,19 @@ const params=new URLSearchParams(location.search),kind=params.get('kind'),source
 const host=document.getElementById('page'),message=document.getElementById('message');
 let viewer=null,documentModel=null,count=0,requested=Number(params.get('page'))||1,rendered=0,drawing=false,closed=false;
 const notify=(type,extra={})=>parent.postMessage({channel:'invide-material',type,...extra},'*');
-function fail(error){const text=error?.message||String(error);message.hidden=false;message.textContent='표시 실패: '+text;notify('error',{message:text});}
+const { t } = PromptUI;
+let problem;
+function renderMessage(){
+    document.documentElement.lang=PromptUI.language;
+    message.textContent=problem ? t('표시 실패')+' · '+t(problem) : t('자료 준비 중…');
+}
+PromptUI.select(params.get('language'));
+renderMessage();
+addEventListener('ui-language',renderMessage);
+addEventListener('message',event=>{
+    if(event.source===parent&&event.data?.channel==='invide-material'&&event.data.type==='language') PromptUI.select(event.data.language);
+});
+function fail(error){problem=error?.message||String(error);message.hidden=false;renderMessage();notify('error',{message:problem});}
 async function draw(){
     if(drawing||!count||closed||rendered===requested)return;drawing=true;
     try{

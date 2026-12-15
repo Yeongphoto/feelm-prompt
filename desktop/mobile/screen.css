@@ -53,3 +53,6 @@ button:disabled { opacity:.55; }
     #standby:has(~ #tools:not([hidden])) { padding-bottom:86px; }
     #tools { bottom:max(10px,env(safe-area-inset-bottom)); }
 }
+
+:lang(ja) p, :lang(zh) p { word-break:normal; }
+#standby { overflow-wrap:anywhere; }

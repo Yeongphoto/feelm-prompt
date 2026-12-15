@@ -10,7 +10,7 @@ console.log('Native display check: test windows will briefly appear and close au
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 const result = spawnSync(require('electron'), [root, '--smoke-test=' + output], {
-    cwd: root, env, windowsHide: true, stdio: 'inherit', timeout: 90000
+    cwd: root, env, windowsHide: true, stdio: 'inherit', timeout: 150000
 });
 const report = JSON.parse(fs.readFileSync(output, 'utf8'));
 console.log(JSON.stringify(report, null, 2));

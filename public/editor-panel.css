@@ -240,7 +240,7 @@
     padding: 0 12px;
 }
 .expanded .open-btn { height: 34px; padding: 0 16px; font-size: 14px; }
-@media (max-height: 860px) {
+@media (max-height: 940px) {
     .sidebar-scroll section { padding: 12px 0; }
     .editor-sidebar h2 { margin-bottom: 8px; }
     .monitor-settings-grid { gap: 3px; }
@@ -250,7 +250,37 @@
     .open-btn { height: 40px; }
 }
 @media (max-height: 790px) {
-    .shortcut-list { grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+    .shortcut-list { gap: 6px; }
     .shortcut-list div { font-size: 11px; gap: 2px; }
     .shortcut-list kbd { padding: 0 2px; min-width: 12px; }
+}
+
+/* Keep the language menu visible even when the file and style rows scroll. */
+header { gap: 14px; flex-wrap: wrap; }
+header h1 { margin-right: auto; }
+header #app-updates { margin: 0; flex-wrap: wrap; }
+.language-control {
+    display: flex; align-items: center; gap: 7px; color: #c6ced7;
+    font: 12px system-ui, sans-serif;
+}
+.language-control svg { width: 16px; height: 16px; stroke: #77e4f0; stroke-width: 1.6; fill: none; }
+#ui-language {
+    font: inherit; font-size: 13px; color: #eef5fa; background: #191e27;
+    border: 1px solid #414958; border-radius: 6px; cursor: pointer; padding: 5px 7px;
+}
+#ui-language:focus-visible { outline: 2px solid var(--accent-color); }
+body, .editor-sidebar, #mobile-dialog, #update-dialog { font-family: system-ui, "Malgun Gothic", "Yu Gothic UI", "Microsoft YaHei UI", sans-serif; }
+button, select { font-family: inherit; }
+:lang(ja) .slide-note, :lang(zh) .slide-note, #mobile-dialog:is(:lang(ja), :lang(zh)) { word-break: normal; }
+.slide-destination { gap: 5px; flex-wrap: wrap; }
+#slide-target { max-width: 100%; }
+.editor-card .project-info { flex: none; min-width: max-content; max-width: none; }
+#project-name { max-width: 18vw; }
+#project-status[data-state="error"], #image-status { max-width: min(42vw, 560px); overflow-wrap: anywhere; }
+.mobile-options, .update-footer, .update-versions { flex-wrap: wrap; }
+#mobile-open.active { height: auto; min-height: 36px; flex-wrap: wrap; padding-block: 5px; }
+@media (max-width: 850px) {
+    header { gap: 5px 10px; }
+    header #app-updates > span { display: none; }
+    header h1 { font-size: 17px; }
 }

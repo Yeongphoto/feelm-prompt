@@ -9,7 +9,9 @@
     function safeSource(source) {
         return embedded.test(source) || /^(https?:\/\/|blob:)/i.test(source);
     }
-    function message(text) { status.textContent = text; }
+    let lastMessage = '';
+    function message(text) { lastMessage = text; status.textContent = t(text); }
+    addEventListener('ui-language', () => message(lastMessage));
     async function toData(blob) {
         if (!raster.test(blob.type)) throw new Error('PNG·JPEG·GIF·WebP·BMP·AVIF 이미지 파일을 사용하세요.');
         if (blob.size > MAX_IMAGE_BYTES) throw new Error('이미지 한 장은 10MB 이하로 붙여넣어 주세요.');
@@ -33,7 +35,7 @@
                 // An edit or new project may have removed/replaced this image during conversion.
                 if (root.contains(img) && img.getAttribute('src') === source) img.src = data;
             } catch (cause) {
-                throw new Error('외부 이미지를 포함하지 못했습니다. 이미지 파일을 복사해 다시 붙여넣어 주세요. (' + cause.message + ')');
+                throw new Error('외부 이미지를 포함하지 못했습니다. 이미지 파일을 복사해 다시 붙여넣어 주세요.', {cause});
             }
         }
     }

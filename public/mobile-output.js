@@ -8,19 +8,22 @@
     let tele = null, layoutTimer, durationMs = 0, lastSignature = '', pendingMotion;
     const observer = new MutationObserver(queueLayout);
 
+    let failed = false;
+    addEventListener('ui-language', render);
     function render() {
         open.classList.toggle('active', enabled);
         count.hidden = !enabled;
-        count.textContent = viewers ? viewers + '대 연결' : '연결 대기';
+        count.textContent = viewers ? t('{0}대 연결', viewers) : t('연결 대기');
         get('done').hidden = !enabled;
         get('placeholder').hidden = enabled;
         code.hidden = !enabled;
         net.disabled = busy || enabled;
         action.disabled = busy;
         action.classList.toggle('stop', enabled);
-        action.textContent = enabled ? '연결 종료' : net.value ? 'QR 만들기' : '네트워크 새로고침';
-        status.textContent = enabled ? viewers ? viewers + '대 연결됨' : 'QR 스캔 대기 중'
-            : net.value ? '연결 꺼짐' : 'PC를 Wi-Fi 또는 공유기에 연결하세요.';
+        action.textContent = t(enabled ? '연결 끊기' : net.value ? 'QR 만들기' : '네트워크 새로고침');
+        status.textContent = enabled ? viewers ? t('{0}대 연결됨', viewers) : t('QR 스캔 대기 중')
+            : failed ? t('연결을 열지 못했습니다. 네트워크를 확인하고 다시 시도하세요.')
+            : t(net.value ? '연결 꺼짐' : 'PC를 Wi-Fi 또는 공유기에 연결하세요.');
     }
     async function refresh() {
         const previous = net.value;
@@ -89,6 +92,7 @@
     }
     open.hidden = false;
     open.onclick = async () => {
+        failed = false;
         dialog.showModal();
         if (!enabled && !busy) await refresh();
     };
@@ -98,6 +102,7 @@
     action.onclick = async () => {
         if (enabled) { await stop(); await refresh(); return; }
         if (!net.value) { await refresh(); return; }
+        failed = false;
         busy = true;
         const id = ++generation;
         render();
@@ -108,8 +113,8 @@
             await refresh();
         } finally {
             busy = false;
+            failed = !enabled && id === generation;
             render();
-            if (!enabled && id === generation) status.textContent = '연결을 열지 못했습니다. 네트워크를 확인하고 다시 시도하세요.';
         }
     };
     window.mobileScreen = {

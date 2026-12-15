@@ -1,6 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('teleprompterDesktop', {
+    systemLanguage: process.argv.find(arg => arg.startsWith('--feelm-locale='))?.split('=')[1],
+    setLanguage: language => ipcRenderer.send('teleprompter:language', language),
     mobileAddresses: () => ipcRenderer.invoke('mobile:addresses'),
     mobileStart: address => ipcRenderer.invoke('mobile:start', address),
     mobileStop: () => ipcRenderer.invoke('mobile:stop'),

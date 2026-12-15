@@ -13,6 +13,8 @@ async function run({ app, editor, prompts, screen, dialog, mobile, output }) {
     const report = { ok: false, displays: screen.getAllDisplays().length };
     try {
         assert.equal(app.getName(), 'FEELM PROMPT');
+        const language = require('./language-smoke.cjs');
+        await language.editorCheck(editor,output,report);
         assert.match(await editor.webContents.executeJavaScript('document.title'), /^FEELM PROMPT /);
         const count = Math.min(3, report.displays);
         assert.equal(await editor.webContents.executeJavaScript("!takeRecordingEnabled && !document.getElementById('take-enabled').checked && document.getElementById('take-mode-label').textContent==='OFF'"),true);
@@ -56,6 +58,7 @@ async function run({ app, editor, prompts, screen, dialog, mobile, output }) {
             return Math.abs((rect.top + rect.bottom) / 2 - innerHeight / 2);
         })()`);
         await waitFor(async () => (await Promise.all([...prompts.keys()].map(caretDistance))).every(distance => distance < 1));
+        await language.outputs(editor,prompts,waitFor,report);
         report.initialCaretCentered = true;
         assert.equal(await editor.webContents.executeJavaScript("getComputedStyle(document.getElementById('caret-target')).fontSize"), '80px');
         assert.match(await editor.webContents.executeJavaScript("getComputedStyle(document.getElementById('caret-target')).fontFamily"), /Malgun Gothic/);
@@ -106,6 +109,10 @@ async function run({ app, editor, prompts, screen, dialog, mobile, output }) {
         await first.webContents.executeJavaScript("document.getElementById('playbackToggle').click()");
         await waitFor(async()=>await editor.webContents.executeJavaScript('playbackState.playing && takeRecorder.snapshot().recording'));
         await waitFor(async()=>await first.webContents.executeJavaScript("!document.getElementById('room-end').disabled && document.getElementById('room-compact-state').textContent==='기록 중'"));
+        await language.choose(editor,'en');
+        await waitFor(() => first.webContents.executeJavaScript("playing && document.getElementById('room-compact-state').textContent==='Logging'"));
+        await language.choose(editor,'ko');
+        await waitFor(() => first.webContents.executeJavaScript("playing && document.getElementById('room-compact-state').textContent==='기록 중'"));
         await first.webContents.executeJavaScript("document.getElementById('room-end').click()");
         await waitFor(async()=>await editor.webContents.executeJavaScript('!playbackState.playing && !takeRecorder.snapshot().recording'));
         await waitFor(async()=>await first.webContents.executeJavaScript("!playing && document.getElementById('room-compact-state').textContent==='종료'"));
@@ -594,6 +601,8 @@ async function run({ app, editor, prompts, screen, dialog, mobile, output }) {
         await require('./project-smoke.cjs').runProjectSmoke({editor,dialog,output,report});
         await require('./update-smoke.cjs').run({editor,output,report});
         await require('./mobile-smoke.cjs').run({editor,prompts,mobile,output,report});
+        await language.choose(editor,'es');
+        await editor.webContents.session.flushStorageData();
         report.ok = true;
     } catch (error) {
         report.error = error.stack;

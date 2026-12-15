@@ -67,6 +67,13 @@ async function run({editor,first,prompts,waitFor,report,output}){
   assert.equal(layout.imageHeight,0,kind+' must not reserve blank PDF space');
   assert.equal(layout.frameHeight,203);assert.ok(layout.boxHeight<320);assert.equal(layout.inside,true);
   await first.webContents.executeJavaScript(`(()=>{window.smokeRenders=0;window.smokeRenderListener=e=>{if(e.source===document.querySelector('#slide-output iframe')?.contentWindow&&e.data?.channel==='invide-material'&&e.data.type==='page')window.smokeRenders++;};addEventListener('message',window.smokeRenderListener);})()`);
+  const {choose} = require('./language-smoke.cjs');
+  await first.webContents.executeJavaScript("window.beforeLanguage=document.querySelector('#slide-output iframe');true");
+  for(const code of ['es','ko']){
+   await choose(editor,code);
+   await waitFor(()=>first.webContents.executeJavaScript(`window.beforeLanguage.contentDocument.documentElement.lang==='${code}'`));
+   assert.equal(await first.webContents.executeJavaScript("playing && window.beforeLanguage===document.querySelector('#slide-output iframe') && window.beforeLanguage.contentDocument.getElementById('page').dataset.page==='2'"),true);
+  }
   await editor.webContents.executeJavaScript('slideMaterials.publish();slideMaterials.publish();slideMaterials.publish()');
   await first.webContents.executeJavaScript(`new Promise(resolve=>setTimeout(resolve,150))`);
   assert.equal(await first.webContents.executeJavaScript('window.smokeRenders'),0,kind+' duplicate state must not redraw');

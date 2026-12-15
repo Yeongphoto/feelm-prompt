@@ -19,7 +19,7 @@ function enableViewerScan(onKey) {
         if (!photo) return;
         file.value = '';
         scan.disabled = true;
-        hint.textContent = 'QR 코드를 확인하고 있습니다…';
+        hint.textContent = t('QR 코드를 확인하고 있습니다…');
         const url = URL.createObjectURL(photo);
         try {
             const image = new Image();
@@ -37,12 +37,12 @@ function enableViewerScan(onKey) {
             const link = new URL(result?.data);
             if (link.origin !== location.origin || link.pathname !== '/' || link.search
                 || link.username || link.password || !/^#[A-Za-z0-9_-]{32}$/.test(link.hash)) {
-                hint.textContent = '현재 PC의 QR 코드를 촬영하세요. 주소가 바뀌었다면 새 QR을 브라우저에서 열어 홈 화면에 다시 추가하세요.';
+                hint.textContent = t('현재 PC의 QR 코드를 촬영하세요. 주소가 바뀌었다면 새 QR을 브라우저에서 열어 홈 화면에 다시 추가하세요.');
                 return;
             }
             onKey(link.hash.slice(1));
         } catch {
-            hint.textContent = 'QR 코드를 읽지 못했습니다. PC 화면의 코드 전체가 선명하게 보이도록 다시 촬영하세요.';
+            hint.textContent = t('QR 코드를 읽지 못했습니다. PC 화면의 코드 전체가 선명하게 보이도록 다시 촬영하세요.');
         } finally {
             scan.disabled = false;
             URL.revokeObjectURL(url);

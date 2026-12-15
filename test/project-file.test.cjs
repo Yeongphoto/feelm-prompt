@@ -132,3 +132,27 @@ test('native save overwrites chosen file; Save As keeps original; canceled/inval
         assert.equal((await fs.readdir(folder)).filter(name => name.endsWith('.tmp')).length, 0);
     } finally { await fs.rm(folder, { recursive: true, force: true }); }
 });
+
+test('native save and open dialogs follow UI changes without localizing a supplied filename', async () => {
+    const ui = require('../public/ui-language.js');
+    const calls = [];
+    const capture = async (_, options) => {
+        calls.push([options.title, options.filters[0].name, options.defaultPath]);
+        return { canceled: true };
+    };
+    const store = createProjectStore({ t:ui.t, parent:()=>null, dialog:{showSaveDialog:capture, showOpenDialog:capture} });
+    const contents = format.stringify(fixture());
+    try {
+        ui.select('en');
+        await store.save({contents, suggestedName:'제목 없음.prt'});
+        ui.select('ja');
+        await store.open();
+        ui.select('es');
+        await store.save({contents, saveAs:true});
+        assert.deepEqual(calls, [
+            ['Save project','FEELM PROMPT project','제목 없음.prt'],
+            ['プロジェクトを開く','FEELM PROMPT プロジェクト',undefined],
+            ['Guardar proyecto como','Proyecto de FEELM PROMPT','Sin título.prt']
+        ]);
+    } finally { ui.select('ko'); }
+});

@@ -1,3 +1,6 @@
+const { t } = PromptUI;
+PromptUI.select(document.documentElement.lang);
+PromptUI.bind(document);
 (() => {
     const get = id => document.getElementById(id);
     const viewer = get('viewer'), stage = get('stage'), lines = get('lines'), output = get('output');
@@ -15,8 +18,8 @@
         lines.replaceChildren();
         output.hidden = true;
         get('standby').hidden = false;
-        get('status').textContent = title;
-        get('hint').textContent = hint;
+        get('status').textContent = t(title);
+        get('hint').textContent = t(hint);
         get('pair').hidden = true;
         display.standby(ready);
     }
@@ -127,7 +130,7 @@
         const seconds = Math.floor(value.durationMs / 1000);
         const text = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
                 .map(n => String(n).padStart(2, '0')).join(':');
-        const label = value.takeEnabled ? '기록' : '경과';
+        const label = t(value.takeEnabled ? '기록' : '경과');
         if (get('time-label').textContent !== label) get('time-label').textContent = label;
         if (get('time-digits').textContent !== text) get('time-digits').textContent = text;
         draw();
@@ -160,8 +163,13 @@
             else if (probeAt === null) probe();
         }, 2000);
         socket.onmessage = event => {
-            const { type, value, now } = JSON.parse(event.data);
-            if (type === 'ready') {
+            const { type, value, now, language } = JSON.parse(event.data);
+            if (type === 'language') {
+                PromptUI.select(value);
+                if (state) get('time-label').textContent = t(state.takeEnabled ? '기록' : '경과');
+                else if (output.hidden) waitForStart();
+            } else if (type === 'ready') {
+                PromptUI.select(language);
                 lastResponse = performance.now();
                 clockOffset = now - lastResponse;
                 waitForStart();

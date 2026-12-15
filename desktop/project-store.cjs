@@ -3,18 +3,18 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const format = require('../public/project-format.js');
 
-function createProjectStore({ dialog, parent, initialPath = null }) {
+function createProjectStore({ dialog, parent, t = source => source, initialPath = null }) {
     let currentPath = initialPath;
     let pendingOpen = null;
-    const saveFilters = [{ name: 'FEELM PROMPT 프로젝트', extensions: ['prt'] }];
-    const openFilters = [{ name: 'FEELM PROMPT 프로젝트', extensions: ['prt', 'invide'] }];
-    async function save({ contents, saveAs = false, suggestedName = '제목 없음.prt' }) {
+    const saveFilters = [{ get name() { return t('FEELM PROMPT 프로젝트'); }, extensions: ['prt'] }];
+    const openFilters = [{ get name() { return t('FEELM PROMPT 프로젝트'); }, extensions: ['prt', 'invide'] }];
+    async function save({ contents, saveAs = false, suggestedName = t('제목 없음.prt') }) {
         if (Buffer.byteLength(contents, 'utf8') > format.MAX_BYTES) throw new Error('프로젝트 파일은 50MB 이하만 저장할 수 있습니다.');
         format.parse(contents);
         let target = currentPath;
         if (saveAs || !target) {
             const result = await dialog.showSaveDialog(parent(), {
-                title: saveAs ? '프로젝트 다른 이름으로 저장' : '프로젝트 저장', filters:saveFilters,
+                title: t(saveAs ? '프로젝트 다른 이름으로 저장' : '프로젝트 저장'), filters:saveFilters,
                 defaultPath: (currentPath || path.basename(suggestedName)).replace(/\.invide$/i,'.prt'), properties: ['showOverwriteConfirmation']
             });
             if (result.canceled || !result.filePath) return { canceled: true };
@@ -34,7 +34,7 @@ function createProjectStore({ dialog, parent, initialPath = null }) {
     }
     async function open() {
         const result = await dialog.showOpenDialog(parent(), {
-            title: '프로젝트 불러오기', filters:openFilters, properties: ['openFile']
+            title: t('프로젝트 불러오기'), filters:openFilters, properties: ['openFile']
         });
         if (result.canceled || !result.filePaths?.length) return { canceled: true };
         const target = result.filePaths[0];

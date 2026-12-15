@@ -6,7 +6,7 @@
     const statusLabel = document.getElementById('project-status');
     const buttons = ['project-save', 'project-save-as', 'project-open'].map(id => document.getElementById(id));
     const newButton = document.getElementById('project-new');
-    let name = '제목 없음.prt';
+    let name = t('제목 없음.prt');
     let createdAt = new Date().toISOString();
     let fileHandle = null;
     let savedSignature = null;
@@ -79,20 +79,26 @@
         const dirty = currentSignature !== (savedSignature ?? initialSignature);
         nameLabel.textContent = name;
         statusLabel.dataset.state = dirty ? 'dirty' : 'saved';
-        statusLabel.textContent = downloadSignature !== null && currentSignature === downloadSignature
-            ? '다운로드 요청됨 · 파일 확인' : dirty ? '저장하지 않은 변경사항' : savedSignature === null ? '저장 전' : '저장됨';
+        statusLabel.textContent = t(downloadSignature !== null && currentSignature === downloadSignature
+            ? '다운로드 요청됨 · 파일 확인' : dirty ? '저장하지 않은 변경사항' : savedSignature === null ? '저장 전' : '저장됨');
         document.title = 'FEELM PROMPT ' + document.querySelector('.ver').textContent.replace('Editor Ver ', '') + ' — ' + name + (dirty ? ' *' : '');
     }
+    let busyLabel = '';
+    addEventListener('ui-language', () => {
+        if (!hasFilename) nameLabel.textContent = nameLabel.title = name = t('제목 없음.prt');
+        if (busy || error) statusLabel.textContent = t(error || busyLabel);
+        else refreshStatus();
+    });
     function setBusy(value, label = '') {
         busy = value;
         buttons.forEach(button => button.disabled = value);
         newButton.disabled = value;
-        if (value) { error = ''; statusLabel.dataset.state = 'busy'; statusLabel.textContent = label; }
+        if (value) { error = ''; statusLabel.dataset.state = 'busy'; busyLabel = label; statusLabel.textContent = t(label); }
         else refreshStatus();
     }
     function reportError(cause) {
         error = cause.message || '파일 작업을 완료하지 못했습니다.';
-        statusLabel.dataset.state = 'error'; statusLabel.textContent = error;
+        statusLabel.dataset.state = 'error'; statusLabel.textContent = t(error);
     }
     function sanitizeScript(html) {
         const template = document.createElement('template');
@@ -131,6 +137,7 @@
         });
         closePrompters();
         window.mobileScreen?.stop();
+        const editing = document.activeElement === input;
         input.innerHTML = html;
         window.slideMaterials?.clear();
         normalizeScriptFonts();
@@ -140,7 +147,11 @@
             let node = input;
             for (const index of currentCaret.path) node = node?.childNodes[index];
             if (!node || currentCaret.offset > (node.nodeType === Node.TEXT_NODE ? node.length : node.childNodes.length)) currentCaret = null;
+            // Refocusing an empty selection would reset the project caret to the first
+            // character and make an untouched project appear modified.
+            else if (editing) window.getSelection().collapse(node, currentCaret.offset);
         }
+        if (editing && !currentCaret) input.blur();
         currentEditorRatio = project.view.editorRatio;
         latestTakePoint = null;
         const settings = project.settings;
@@ -162,8 +173,8 @@
         createdAt = typeof project.createdAt === 'string' ? project.createdAt : new Date().toISOString();
         publishTakeState();
     }
-    const savePickerTypes = [{ description: 'FEELM PROMPT 프로젝트', accept: { 'application/json': ['.prt'] } }];
-    const openPickerTypes = [{ description: 'FEELM PROMPT 프로젝트', accept: { 'application/json': ['.prt','.invide'] } }];
+    const savePickerTypes = [{ get description() { return t('FEELM PROMPT 프로젝트'); }, accept: { 'application/json': ['.prt'] } }];
+    const openPickerTypes = [{ get description() { return t('FEELM PROMPT 프로젝트'); }, accept: { 'application/json': ['.prt','.invide'] } }];
     async function saveProject(saveAs = false) {
         if (busy) return false;
         setBusy(true, '저장 중…');
@@ -175,7 +186,7 @@
             }
             let downloadName = name;
             if (!desktop && !target && (saveAs || !hasFilename)) {
-                const requested = window.prompt('프로젝트 파일 이름', name.replace(/\.invide$/i,'.prt'));
+                const requested = window.prompt(t('프로젝트 파일 이름'), name.replace(/\.invide$/i,'.prt'));
                 if (requested === null) return false;
                 downloadName = requested.trim().replace(/[\\/:*?"<>|]/g, '_');
                 if (!downloadName) throw new Error('프로젝트 파일 이름을 입력하세요.');
@@ -246,7 +257,7 @@
             const project = format.parse(selected.contents);
             if (isDirty()) {
                 const accepted = desktop ? await desktop.confirmProjectReplace()
-                    : window.confirm('저장하지 않은 변경사항이 있습니다. 저장하지 않고 선택한 프로젝트를 불러올까요?');
+                    : window.confirm(t('저장하지 않은 변경사항이 있습니다. 저장하지 않고 선택한 프로젝트를 불러올까요?'));
                 if (!accepted) return false;
             }
             applyProject(project);
@@ -264,7 +275,7 @@
         try {
             if (isDirty()) {
                 const accepted = desktop ? await desktop.confirmProjectReplace('new')
-                    : window.confirm('저장하지 않은 변경사항이 있습니다. 저장하지 않고 새 프로젝트를 만들까요?');
+                    : window.confirm(t('저장하지 않은 변경사항이 있습니다. 저장하지 않고 새 프로젝트를 만들까요?'));
                 if (!accepted) return false;
             }
             const project = buildProject();
@@ -277,7 +288,7 @@
             applyProject(project);
             takeRecorder.persist(true);
             fileHandle = null; savedSignature = null; downloadSignature = null; hasFilename = false;
-            name = '제목 없음.prt'; nameLabel.title = name;
+            name = t('제목 없음.prt'); nameLabel.title = name;
             initialSignature = signature();
             return true;
         } catch (cause) { reportError(cause); return false; }

@@ -2,10 +2,11 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<script src="ui-language.js"></script>
 <link rel="icon" type="image/svg+xml" href="feelm-prompt.svg">
 <link rel="stylesheet" href="app-updates.css">
 <link rel="stylesheet" href="mobile-output.css">
-<title>FEELM PROMPT 1.6.021</title>
+<title>FEELM PROMPT 1.6.022</title>
 <style id="script-layout">
     .prompt-text {
         position: relative;
@@ -235,7 +236,18 @@
     <header>
         <h1>FEELM <span style="font-weight: 300;">PROMPT</span></h1>
         <div id="app-updates" hidden><span role="status" aria-live="polite"></span><button type="button" data-details>업데이트 안내</button></div>
-        <span class="ver">Editor Ver 1.6.021</span>
+        <label class="language-control">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></svg>
+            <span>언어</span>
+            <select id="ui-language" aria-label="화면 언어" title="화면 언어">
+                <option lang="ko" value="ko">한국어</option>
+                <option lang="en" value="en">English</option>
+                <option lang="ja" value="ja">日本語</option>
+                <option lang="zh-CN" value="zh-CN">简体中文</option>
+                <option lang="es" value="es">Español</option>
+            </select>
+        </label>
+        <span class="ver">Editor Ver 1.6.022</span>
     </header>
 
     <div class="editor-card">
@@ -256,22 +268,22 @@
                 <input type="file" id="textFileInput" accept=".txt,text/plain" style="display:none;" onchange="loadTextScript(event)">
                 <button class="tool-btn" onclick="document.getElementById('textFileInput').click()" title="TXT 파일로 현재 대본을 교체합니다. 테이크 기록은 유지됩니다.">TXT 불러오기</button>
             </div>
-            <div class="project-info"><span id="project-name">제목 없음.prt</span><span id="project-status" role="status" aria-live="polite">저장 전</span><span id="image-status" role="status" aria-live="polite"></span></div>
+            <div class="project-info"><span id="project-name" data-ui-live>제목 없음.prt</span><span id="project-status" data-ui-live role="status" aria-live="polite">저장 전</span><span id="image-status" role="status" aria-live="polite"></span></div>
         </div>
         <div class="editor-tools">
         <div class="toolbar">
             <div class="tool-group">
-                <button class="tool-btn" onclick="applyFormat('bold')"><b>B</b></button>
-                <button class="tool-btn" onclick="applyFormat('underline')"><u>U</u></button>
+                <button class="tool-btn" title="굵게" aria-label="굵게" onclick="applyFormat('bold')"><b>B</b></button>
+                <button class="tool-btn" title="밑줄" aria-label="밑줄" onclick="applyFormat('underline')"><u>U</u></button>
             </div>
             <div class="divider"></div>
             <div class="tool-group">
                 <span class="tool-label">글자색</span>
-                <input type="color" id="foreColorInput" value="#ffffff">
+                <input type="color" id="foreColorInput" aria-label="글자색" value="#ffffff">
                 <button class="apply-btn" onclick="applyColor('foreColor', document.getElementById('foreColorInput').value)">적용</button>
                 
                 <span class="tool-label" style="margin-left:8px;">배경색</span>
-                <input type="color" id="backColorInput" value="#00e5ff">
+                <input type="color" id="backColorInput" aria-label="배경색" value="#00e5ff">
                 <button class="apply-btn" onclick="applyColor('hiliteColor', document.getElementById('backColorInput').value)">적용</button>
                 <button class="apply-btn btn-clear" onclick="applyColor('hiliteColor', 'transparent')">지우기</button>
             </div>
@@ -280,26 +292,26 @@
             <div class="tool-group">
                 <strong style="color:var(--accent-color); font-size:12px; margin-right:4px;">대본</strong>
                 
-                <button class="tool-btn align-btn active" id="alignLeftBtn" onclick="setAlign('left')" title="좌측 정렬">
+                <button class="tool-btn align-btn active" id="alignLeftBtn" onclick="setAlign('left')" title="좌측 정렬" aria-label="좌측 정렬">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 21h18v-2H3v2zm0-4h12v-2H3v2zm0-4h18v-2H3v2zm0-4h12V7H3v2zm0-6v2h18V3H3z"/></svg>
                 </button>
-                <button class="tool-btn align-btn" id="alignCenterBtn" onclick="setAlign('center')" title="중앙 정렬">
+                <button class="tool-btn align-btn" id="alignCenterBtn" onclick="setAlign('center')" title="중앙 정렬" aria-label="중앙 정렬">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 21h18v-2H3v2zm4-4h10v-2H7v2zm-4-4h18v-2H3v2zm4-4h10V7H7v2zm-4-6v2h18V3H3z"/></svg>
                 </button>
-                <button class="tool-btn align-btn" id="alignRightBtn" onclick="setAlign('right')" title="우측 정렬">
+                <button class="tool-btn align-btn" id="alignRightBtn" onclick="setAlign('right')" title="우측 정렬" aria-label="우측 정렬">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 21h18v-2H3v2zm6-4h12v-2H9v2zm-6-4h18v-2H3v2zm6-4h12V7H9v2zm-6-6v2h18V3H3z"/></svg>
                 </button>
                 
                 <span class="tool-label" style="margin-left:8px;">크기</span>
-                <input type="range" id="globalSize" min="50" max="200" value="80" style="width:96px;" title="글자 크기" oninput="updateEditorStyle()">
+                <input type="range" id="globalSize" min="50" max="200" value="80" style="width:96px;" title="글자 크기" aria-label="글자 크기" oninput="updateEditorStyle()">
                 <span id="sizeVal" class="val-label">80</span>
                 
                 <span class="tool-label" style="margin-left:4px;">행간</span>
-                <input type="range" id="globalHeight" min="0.4" max="2.0" step="0.1" value="1.2" style="width:96px;" title="줄 간격" oninput="updateEditorStyle()">
+                <input type="range" id="globalHeight" min="0.4" max="2.0" step="0.1" value="1.2" style="width:96px;" title="줄 간격" aria-label="줄 간격" oninput="updateEditorStyle()">
                 <span id="heightVal" class="val-label">1.2</span>
                 
                 <span class="tool-label" style="margin-left:4px;">좌우 여백</span>
-                <input type="range" id="globalMargin" min="0" max="40" value="10" style="width:96px;" title="좌우 여백 (%)" oninput="updateEditorStyle()">
+                <input type="range" id="globalMargin" min="0" max="40" value="10" style="width:96px;" title="좌우 여백 (%)" aria-label="좌우 여백 (%)" oninput="updateEditorStyle()">
                 <span id="marginVal" class="val-label">10</span>
             </div>
         </div>
@@ -319,7 +331,7 @@
           <div class="editor-frame">
            <div class="editor-scroll-wrapper">
             <div class="editor-page">
-            <div id="scriptInput" class="prompt-text" contenteditable="true" spellcheck="false" aria-label="대본 편집" role="textbox" aria-multiline="true">
+            <div id="scriptInput" lang="" class="prompt-text" contenteditable="true" spellcheck="false" aria-label="대본 편집" role="textbox" aria-multiline="true">
                 ※프롬프터 사용법<br>
                 1) 내용을 작성하고 START를 누르면 작동창이 전체 화면으로 팝업 됩니다.<br>
                 2) 듀얼 모니터를 지원합니다. (단독 방향 수정)<br>
@@ -390,7 +402,7 @@
                     </button>
                     <div class="slide-summary">
                         <img id="slide-preview" alt="자료 미리보기" hidden>
-                        <span id="slide-status" role="status">PDF · PPTX · HWPX 지원</span>
+                        <span id="slide-status" data-ui-live role="status">PDF · PPTX · HWPX 지원</span>
                     </div>
                     <label class="slide-destination">자료 출력
                         <select id="slide-target">
@@ -429,6 +441,35 @@
     </div>
 </div>
 
+<script>
+const { t } = PromptUI;
+const languageMenu = document.getElementById('ui-language');
+let savedLanguage;
+try { savedLanguage = localStorage.getItem(PromptUI.storageKey); } catch {}
+const systemLanguage = window.teleprompterDesktop?.systemLanguage;
+PromptUI.select(PromptUI.resolve(savedLanguage, systemLanguage ? [systemLanguage] : navigator.languages || [navigator.language]));
+languageMenu.value = PromptUI.language;
+PromptUI.bind(document.getElementById('editor-container'));
+window.teleprompterDesktop?.setLanguage(PromptUI.language);
+// Localize the built-in instructions once, before project initialization.
+// Never bind the editable text to later UI changes.
+for (const node of document.getElementById('scriptInput').childNodes) {
+    if (node.nodeType === Node.TEXT_NODE) {
+        const source = node.data.trim();
+        if (source) node.data = node.data.replace(source, () => t(source));
+    }
+}
+languageMenu.addEventListener('input', event => event.stopPropagation());
+languageMenu.addEventListener('change', event => {
+    event.stopPropagation();
+    PromptUI.select(languageMenu.value);
+    try { localStorage.setItem(PromptUI.storageKey, PromptUI.language); } catch {}
+    window.teleprompterDesktop?.setLanguage(PromptUI.language);
+    for (const win of childWindows) {
+        if (!win.closed) win.postMessage({cmd:'uiLanguage'}, '*');
+    }
+});
+</script>
 <script src="take-recorder.js"></script>
 <script src="control-room.js"></script>
 <script src="project-format.js"></script>
@@ -628,7 +669,7 @@ document.getElementById('scriptInput').addEventListener('mouseup', saveSelection
 
 async function saveScript() {
     try { await window.scriptImages.prepare(); }
-    catch (cause) { alert(cause.message); return false; }
+    catch (cause) { alert(t(cause.message)); return false; }
     const content = document.getElementById('scriptInput').innerHTML;
     const blob = new Blob(['<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>img{max-width:100%;height:auto}</style></head><body>' + content + '</body></html>'], { type: 'text/html;charset=utf-8' });
     const today = new Date().toISOString().slice(0, 10);
@@ -672,7 +713,7 @@ async function loadTextScript(event) {
             text = new TextDecoder('euc-kr', {fatal:true}).decode(bytes);
         }
         const input = document.getElementById('scriptInput');
-        if (input.textContent.trim() && !confirm('TXT 파일로 현재 대본을 교체할까요?\n기존 대본이 필요하면 먼저 프로젝트를 저장하세요. 테이크 기록은 유지됩니다.')) return false;
+        if (input.textContent.trim() && !confirm(t('TXT 파일로 현재 대본을 교체할까요?\n기존 대본이 필요하면 먼저 프로젝트를 저장하세요. 테이크 기록은 유지됩니다.'))) return false;
         window.scriptImages.cancel();
         const lines = text.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').split('\n');
         input.replaceChildren(...lines.map(line => {
@@ -686,7 +727,7 @@ async function loadTextScript(event) {
         input.dispatchEvent(new Event('input', {bubbles:true}));
         window.projectFiles.refreshStatus();
         return true;
-    } catch (cause) { alert('TXT 불러오기 실패: ' + cause.message); return false; }
+    } catch (cause) { alert(t('TXT 불러오기 실패') + ' · ' + t(cause.message)); return false; }
     finally { event.target.value = ''; }
 }
 
@@ -748,14 +789,14 @@ async function startPrompter() {
     const startCaret = JSON.stringify(currentCaret);
 
     if (!config[0].use) {
-        alert('감독 컨트롤룸을 사용하려면 MONITOR 1을 켜주세요.');
+        alert(t('감독 컨트롤룸을 사용하려면 MONITOR 1을 켜주세요.'));
         return;
     }
     config[0].mx = false;
     config[0].my = false;
     const enabled = config.filter(mon => mon.use);
     if (enabled.length === 0) {
-        alert("활성화된 모니터가 없습니다.");
+        alert(t("활성화된 모니터가 없습니다."));
         return;
     }
 
@@ -770,15 +811,15 @@ async function startPrompter() {
             screens.sort((a, b) => a.left - b.left || a.top - b.top);
             screens.unshift(details.currentScreen);
         } catch (error) {
-            alert("화면 배치 권한이 없어 자동 배치할 수 없습니다. 브라우저에서 화면 관리 권한을 허용한 뒤 START를 다시 누르세요.");
+            alert(t("화면 배치 권한이 없어 자동 배치할 수 없습니다. 브라우저에서 화면 관리 권한을 허용한 뒤 START를 다시 누르세요."));
             return;
         }
     } else if (screen.isExtended || enabled.length > 1) {
-        alert("이 브라우저는 다중 화면 자동 배치를 지원하지 않습니다. 최신 Chrome 또는 Edge에서 열어주세요.");
+        alert(t("이 브라우저는 다중 화면 자동 배치를 지원하지 않습니다. 최신 Chrome 또는 Edge에서 열어주세요."));
         return;
     }
     if (screens.length > 0 && enabled.length > screens.length) {
-        alert("활성화한 프롬프터 수보다 연결된 화면 수가 적습니다.");
+        alert(t("활성화한 프롬프터 수보다 연결된 화면 수가 적습니다."));
         return;
     }
 
@@ -803,7 +844,7 @@ async function startPrompter() {
 <!doctype html>
 <html lang="ko">
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.021</title>
+    <title>VI MONITOR ${mon.id} — 1.6.022</title>
     <style>
         ${document.getElementById('script-layout').textContent}
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
@@ -833,11 +874,14 @@ async function startPrompter() {
     <div id="stage">
     <div class="flip-container">
         <div id="guide"></div>
-        <div id="tele" class="prompt-text">${safeContent}</div>
+        <div id="tele" lang="" class="prompt-text">${safeContent}</div>
     </div>
     </div>
     <button id="fullscreen-button" type="button">전체화면 (모든 창)</button>
     <script>
+        const PromptUI = window.opener.PromptUI;
+        const { t } = PromptUI;
+        PromptUI.bind(document);
         const isDesktopPrompt = !!(window.teleprompterDesktop || (window.opener && window.opener.teleprompterDesktop));
         const stage = document.getElementById("stage");
         function fitStage() {
@@ -868,10 +912,10 @@ async function startPrompter() {
             if (window.opener && window.opener.requestPrompterFullscreen) {
                 const results = await window.opener.requestPrompterFullscreen();
                 const failed = results.filter(result => result.status === 'rejected').length;
-                if (failed) alert(failed + "개 창의 전체화면 요청이 Chrome에서 차단되었습니다. 해당 창의 전체화면 버튼을 직접 눌러주세요.");
+                if (failed) alert(t('{0}개 창의 전체화면 요청이 Chrome에서 차단되었습니다. 해당 창의 전체화면 버튼을 직접 눌러주세요.', failed));
             } else {
                 try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); }
-                catch (error) { alert("전체화면 전환이 차단되었습니다. 브라우저 권한을 확인하세요."); }
+                catch (error) { alert(t("전체화면 전환이 차단되었습니다. 브라우저 권한을 확인하세요.")); }
             }
         });
         document.addEventListener("fullscreenchange", () => {
@@ -910,12 +954,12 @@ async function startPrompter() {
         function renderPlaybackController() {
             const status = document.getElementById('playbackStatus');
             if (!status) return;
-            const label = playing ? (speed < 0 ? '역재생 중' : '재생 중') : '일시정지';
-            status.setAttribute('aria-label', label + ', 속도 ' + speed.toFixed(1));
+            const label = t(playing ? (speed < 0 ? '역재생 중' : '재생 중') : '일시정지 중');
+            status.setAttribute('aria-label', label + ', ' + t('속도') + ' ' + speed.toFixed(1));
             status.dataset.playing = String(playing);
             const toggle = document.getElementById('playbackToggle');
             toggle.querySelector('.control-icon').className = 'control-icon ' + (playing ? 'icon-pause' : 'icon-play');
-            toggle.setAttribute('aria-label', playing ? '일시정지' : '재생');
+            toggle.setAttribute('aria-label', t(playing ? '일시정지' : '재생'));
             document.getElementById('playbackSpeed').textContent = speed.toFixed(1);
         }
         document.querySelectorAll('[data-command]').forEach(button => {
@@ -973,11 +1017,11 @@ async function startPrompter() {
                 ];
                 return endpoints.map(({anchor,edge})=>{
                 const badge = document.createElement('span');
-                badge.textContent = marker.id+(edge==='start'?' 시작':edge==='end'?' 끝':'');
+                badge.textContent = marker.id+(edge==='edit'?'':' '+t(edge==='start'?'시작':'끝'));
                 badge.dataset.stampId = marker.id; badge.dataset.edge = edge;
                 badge.className = 'script-stamp'+(marker.kind==='edit'?' is-edit':' is-cutpoint')+(marker.accepted===false?' is-excluded':'');
                 if (edge==='end' && marker.id!==latestT) badge.classList.add('is-past-end');
-                badge.title = marker.kind==='edit'?'대본 수정 이력':marker.id+' '+(edge==='start'?'시작':'끝')+' · '+(anchor.atMs/1000).toFixed(3)+'초'+(marker.accepted===false?' · 교체된 구간의 편집점':' · 편집점');
+                badge.title = marker.kind==='edit' ? t('대본 수정 이력') : badge.textContent+' · '+t('{0}초',(anchor.atMs/1000).toFixed(3))+' · '+t(marker.accepted===false?'교체된 구간의 편집점':'편집점');
                 stamps.append(badge);
                 let tick = null;
                 if (anchor) {
@@ -1198,22 +1242,38 @@ async function startPrompter() {
                 timelineFill.style.height = (progress*100)+'%';
                 timelineThumb.style.top = (progress*Math.max(0,timelineTrack.clientHeight-20))+'px';
                 timeline.setAttribute('aria-valuenow',String(Math.round(progress*100)));
-                timeline.setAttribute('aria-valuetext',Math.round(progress*100)+'% · 대본 위치');
+                timeline.setAttribute('aria-valuetext',Math.round(progress*100)+'% · '+t('대본 위치'));
                 }
                 }
             }
             if(playing&&!covered)outputLoopFrame=requestAnimationFrame(loop);
             else outputLoopTimer=setTimeout(loop,100);
         }
+        function updateTimeLabel() {
+            const box = document.getElementById('output-time');
+            if (!box) return;
+            box.querySelector('span').textContent = t(takeEnabled ? '기록' : '경과');
+            box.setAttribute('aria-label', t(takeEnabled ? '기록' : '경과 시간'));
+        }
+        updateTimeLabel();
         let lastMarkerDraw = 0;
         loop();
 
         window.addEventListener("message", function(e) {
             const cmd = e.data.cmd;
             const val = e.data.val;
+            if (e.source === window.opener && cmd === 'uiLanguage') {
+                dispatchEvent(new Event('ui-language'));
+                renderPlaybackController();
+                lastTimelineProgress = -1;
+                directorMarkerKey = '';
+                renderDirectorMarkers(directorMarkers);
+                updateTimeLabel();
+                return;
+            }
             if(e.source===window.opener&&cmd==='outputTime') {
                 const box=document.getElementById('output-time');
-                if(box){const seconds=Math.floor(Math.max(0,val.durationMs||0)/1000);const text=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');const label=val.takeEnabled?'기록':'경과';if(box.querySelector('b').textContent!==text)box.querySelector('b').textContent=text;if(box.querySelector('span').textContent!==label)box.querySelector('span').textContent=label;}
+                if(box){const seconds=Math.floor(Math.max(0,val.durationMs||0)/1000);const text=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');const label=t(val.takeEnabled?'기록':'경과');if(box.querySelector('b').textContent!==text)box.querySelector('b').textContent=text;if(box.querySelector('span').textContent!==label)box.querySelector('span').textContent=label;}
                 return;
             }
             if(e.source===window.opener&&['playbackState','positionAnchor','wheelAnchor','dragPosition','syncCaret','updateStyle','stepUp','stepDown'].includes(cmd))wakeOutputLoop();
@@ -1326,7 +1386,7 @@ async function startPrompter() {
     });
 
     if (isBlocked) {
-        alert("브라우저가 팝업을 차단했습니다. 이 사이트의 팝업을 허용한 뒤 START를 다시 누르세요.");
+        alert(t("브라우저가 팝업을 차단했습니다. 이 사이트의 팝업을 허용한 뒤 START를 다시 누르세요."));
     }
     updatePlaybackController();
     } finally { startingPrompters = false; updateTakeModeControl(); }
@@ -1539,7 +1599,7 @@ window.addEventListener("message", (e) => {
             <div id="mobile-status" role="status">연결 꺼짐</div>
             <p>PC와 같은 네트워크에 연결한 휴대폰이나 태블릿으로 QR 코드를 스캔하세요.</p>
             <p>모바일에서 화면을 한 번 탭하면 전체 화면으로 볼 수 있습니다. iPhone에서는 Safari의 ‘홈 화면에 추가’를 사용하세요.</p>
-            <p>연결 후 <b>완료 → START</b>를 누르세요.</p>
+            <p>연결 후 완료 → START를 누르세요.</p>
             <label for="mobile-net">PC 네트워크</label>
             <select id="mobile-net"></select>
         </div>
@@ -1555,6 +1615,7 @@ window.addEventListener("message", (e) => {
         <button type="button" id="mobile-done" hidden>완료</button>
     </footer>
 </dialog>
+<script>PromptUI.bind(document.getElementById('mobile-dialog'));</script>
 <script src="mobile-layout.js"></script>
 <script src="mobile-output.js"></script>
 <dialog id="update-dialog" aria-labelledby="update-title">
@@ -1572,6 +1633,7 @@ window.addEventListener("message", (e) => {
     </div>
     <div class="update-footer"><button type="button" data-dismiss>작업 계속하기</button><button type="button" data-action>새 버전 확인</button><button type="button" data-apply hidden>재시작하여 업데이트</button></div>
 </dialog>
+<script>PromptUI.bind(document.getElementById('update-dialog'));</script>
 <script src="app-updates.js"></script>
 </body>
 </html>

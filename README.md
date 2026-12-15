@@ -1,5 +1,34 @@
 # FEELM PROMPT
 
+Put your script on a teleprompter, a second monitor, or a tablet and control playback from your PC.
+
+**Interface languages from source version 1.6.022** · 한국어 · English · 日本語 · 简体中文 · Español
+
+[Download for Windows x64](https://github.com/Yeongphoto/feelm-prompt/releases/latest) · [Get the source](https://github.com/Yeongphoto/feelm-prompt/archive/refs/heads/main.zip) · [한국어 안내](#한국어-안내) · [MIT license](LICENSE)
+
+**Release status** — The [1.6.021 Windows release](https://github.com/Yeongphoto/feelm-prompt/releases/tag/v1.6.21) has a Korean interface only. To try all five languages now, run version 1.6.022 from source. This change has not been deployed to the hosted web app or distributed through automatic updates.
+
+## Quick start
+
+1. **Windows download** — Run the Setup installer or extract the Portable ZIP and open `FEELM PROMPT.exe`. For the multilingual version, follow the source instructions below.
+2. Replace the sample script with your text. Keep **MONITOR 1** on for the director controls. For a second display, enable **MONITOR 2** and choose horizontal or vertical mirroring if needed.
+3. Click **START**. In the output window, press **Space** to play or pause, **← / →** to adjust speed, **↑ / ↓** to move one line, and **Esc** to close the outputs.
+
+**Phone or tablet** — In the Windows app, choose **Pair mobile** (모바일 연결) under **MONITOR 3**, then **Create QR code** (QR 만들기). Scan with a device on the **same trusted private network** as your PC. Click **Done** (완료), then **START**. This read-only display uses an unencrypted local connection. Disconnect it when finished.
+
+### Run the five-language version from source
+
+Install [Node.js](https://nodejs.org/) 22.12 or newer. Extract the source ZIP, open a terminal in the folder containing `package.json`, and run `npm ci` once. Then choose your platform.
+
+- **Windows app** — Run `npm run desktop`.
+- **Web editor** — Run `npm run dev` and open [localhost:5000](http://127.0.0.1:5000/) in Chrome or Edge. Allow pop-ups and window management when prompted. Mobile pairing requires the Windows app.
+
+Choose **Language** next to the globe at the top of the editor. Your device remembers the choice. Switching changes the controls and connected displays while keeping your script in its original language.
+
+![FEELM PROMPT 1.6.022 Windows editor with an English sample script, display controls and mobile pairing](Docs/images/editor-en-1.6.022.png)
+
+## 한국어 안내
+
 FEELM PROMPT는 웹과 Windows에서 사용할 수 있는 오픈소스 프롬프터입니다. [MIT 라이선스](LICENSE) · [Windows 다운로드](https://github.com/Yeongphoto/feelm-prompt/releases)
 
 **모바일 보조 화면**을 사용하려면 Windows 앱 오른쪽 MONITOR 3 아래에서 **모바일 연결 → QR 만들기**를 누르고 같은 네트워크에 연결된 휴대폰이나 태블릿으로 스캔하세요. PC에서 **완료 → START**를 누르면 대본이 표시됩니다. 연결은 암호화되지 않으므로 신뢰하는 개인 네트워크에서만 사용하세요. [연결 및 사용 안내](Docs/모바일_보조화면.md)
@@ -8,7 +37,9 @@ FEELM PROMPT는 웹과 Windows에서 사용할 수 있는 오픈소스 프롬프
 
 1.6.014부터 모니터1의 작은 자료창에서 출력 모니터의 자료를 켜거나 끄고 페이지를 넘길 수 있습니다. 출력 대본 위의 마우스 휠은 재생·정지 상태를 유지하며 위치를 옮깁니다. 자료는 임시로 열리며 .prt에는 저장되지 않습니다. [사용 안내](Docs/PDF_강의자료.md)
 
-현재 소스 버전은 **1.6.021**(내부 패키지 1.6.21)입니다. 속도는 -1~5, 0.5 단위이며 기존 속도 1의 이동량은 새 속도 2에 해당합니다. 0은 일시정지이고 Space/재생 버튼으로 0.5 재생을 시작합니다. 음수는 역재생입니다. 변경 내역은 [CHANGELOG.md](CHANGELOG.md), 버전 관리 규칙은 [AGENTS.md](AGENTS.md)를 참고하세요. `npm run version:sync`는 패키지 버전에서 화면 표시와 배포 파일명을 맞추며 앱 빌드와 운영 배포 전에 자동 실행됩니다.
+현재 소스 버전은 **1.6.022**(내부 패키지 1.6.22)입니다. 상단 지구본 옆 **언어** 메뉴에서 한국어, English, 日本語, 简体中文, Español을 선택하세요. 지원하는 기기 언어로 시작하며 해당 언어가 없으면 영어로 시작합니다. 선택한 언어는 웹과 앱에 각각 저장되며 대본과 프로젝트 파일에는 영향을 주지 않습니다. 1.6.021 다운로드에는 언어 메뉴가 없습니다. 위의 소스 실행 방법을 이용하세요.
+
+속도는 -1~5, 0.5 단위이며 기존 속도 1의 이동량은 새 속도 2에 해당합니다. 0은 일시정지이고 Space/재생 버튼으로 0.5 재생을 시작합니다. 음수는 역재생입니다. 변경 내역은 [CHANGELOG.md](CHANGELOG.md), 버전 관리 규칙은 [AGENTS.md](AGENTS.md)를 참고하세요. `npm run version:sync`는 패키지 버전에서 화면 표시와 배포 파일명을 맞추며 앱 빌드와 운영 배포 전에 자동 실행됩니다.
 
 출력창에서 마우스 왼쪽 버튼을 누르고 위아래로 드래그하면 대본을 밀어 이동할 수 있습니다. 텍스트 선택은 비활성화되고 모든 출력창에 같은 대본 위치가 적용됩니다. 화면 축소와 상하 반전도 반영하며, 재생 중에는 드래그하는 동안 잠시 멈췄다가 놓으면 이어서 재생합니다. 컨트롤러 버튼에서는 드래그를 시작하지 않습니다.
 
@@ -53,6 +84,7 @@ This repository contains the teleprompter web source, the Windows Electron app, 
 
 ## Files
 
+- `public/ui-language.js` contains the shared UI translations and language selection logic.
 - `public/control-room.js` contains the shared director panel layout and take controls.
 - `public/take-recorder.js` manages take clocks, reading segments, checkpoints and exported records.
 
@@ -91,11 +123,11 @@ For a temporary preview channel, run `npm run preview`. Hosting only deploys `pu
 
 ## Multi-screen prompt windows
 
-Open the editor in current Chrome or Edge. Select up to three outputs (MONITOR 1, 2, and 3), then press START. Allow the site's **window management** permission and popups if prompted. MONITOR 1 opens on the editor display; MONITOR 2 and 3 use external displays ordered by screen coordinates. Each prompt window asks to open fullscreen on its assigned display. If the browser does not enter fullscreen automatically, click **전체화면** in that prompt window.
+Open the editor in current Chrome or Edge. Select up to three outputs (MONITOR 1, 2, and 3), then press START. Allow the site's **window management** permission and popups if prompted. MONITOR 1 opens on the editor display; MONITOR 2 and 3 use external displays ordered by screen coordinates. Each prompt window asks to open fullscreen on its assigned display. If the browser does not enter fullscreen automatically, click **Full screen** (전체화면) in that prompt window.
 
 Both prompt windows use the same 1920×1080 content canvas. It scales uniformly to fit each display, leaving black margins when aspect ratios differ, so text wraps in the same places. Press Escape in a prompt window to close the prompt session; leaving Fullscreen API mode also closes the other prompt window. Browser handling of Escape in a fullscreen popup can vary, so check this on the actual camera displays before a shoot. If the browser lacks the Window Management API, automatic placement on extended displays is unavailable.
 
-The **전체화면 (모든 창)** button requests fullscreen for all open prompt windows on their assigned screens. Chrome may reject fullscreen in a window that did not receive the click; if this happens, the app reports the blocked requests and that window's button remains available for a direct click.
+The **Full screen (all windows)** button requests fullscreen for all open prompt windows on their assigned screens. Chrome may reject fullscreen in a window that did not receive the click; if this happens, the app reports the blocked requests and that window's button remains available for a direct click.
 
 ## Windows 앱과 웹 동시 개발
 
@@ -115,8 +147,8 @@ MONITOR 1은 START 시 편집기가 있는 화면에 배치됩니다. MONITOR 2�
 
 빌드 결과는 `release/`에 생성됩니다.
 
-- `FEELM-PROMPT-1.6.021-x64-Setup.exe`는 Windows 설치 프로그램입니다.
-- `FEELM-PROMPT-1.6.021-x64-Portable.zip`은 압축을 풀고 `FEELM PROMPT.exe`를 실행합니다.
+- `FEELM-PROMPT-1.6.022-x64-Setup.exe`는 Windows 설치 프로그램입니다.
+- `FEELM-PROMPT-1.6.022-x64-Portable.zip`은 압축을 풀고 `FEELM PROMPT.exe`를 실행합니다.
 
 앱에는 HTML이 포함되어 인터넷 없이 실행할 수 있습니다. 웹 업데이트는 `npm run deploy`, 앱 업데이트는 다시 빌드한 실행 파일 배포로 반영합니다. 웹 주소를 Chrome에서 열면 Chrome의 권한 조건이 그대로 적용됩니다. 실행 파일은 현재 코드 서명 인증서 없이 빌드합니다.
 

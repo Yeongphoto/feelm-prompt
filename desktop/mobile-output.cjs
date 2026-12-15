@@ -31,6 +31,7 @@ function viewerAssets() {
         ['/', 'mobile/screen.html', 'text/html'],
         ['/screen.webmanifest', 'mobile/screen.webmanifest', 'application/manifest+json'],
         ['/screen.css', 'mobile/screen.css', 'text/css'],
+        ['/ui-language.js', '../public/ui-language.js', 'text/javascript'],
         ['/screen.js', 'mobile/screen.js', 'text/javascript'],
         ['/display.js', 'mobile/display.js', 'text/javascript'],
         ['/scan.js', 'mobile/scan.js', 'text/javascript'],
@@ -60,7 +61,7 @@ function listen(server, address, port) {
     });
 }
 
-function createMobileOutput({ addresses = lanAddresses, notify = () => {} } = {}) {
+function createMobileOutput({ addresses = lanAddresses, getLanguage = () => 'ko', notify = () => {} } = {}) {
     let active;
     function stop() {
         const room = active;
@@ -79,10 +80,11 @@ function createMobileOutput({ addresses = lanAddresses, notify = () => {} } = {}
 
     function publish(type, value) {
         const room = active;
-        if (!room || !room.viewers.size || !['layout', 'state', 'clear'].includes(type)) return;
+        if (!room || !room.viewers.size || !['layout', 'state', 'clear', 'language'].includes(type)) return;
+        if (type === 'language' && value !== getLanguage()) return;
         if (type === 'clear') room.layout = room.state = null;
         const data = JSON.stringify({ type, value });
-        if (type !== 'clear') room[type] = data;
+        if (type === 'layout' || type === 'state') room[type] = data;
         for (const ws of room.viewers) {
             if (ws.readyState !== WebSocket.OPEN) continue;
             // A slow client must not accumulate multiple copies of an image-heavy script.
@@ -107,13 +109,16 @@ function createMobileOutput({ addresses = lanAddresses, notify = () => {} } = {}
                 res.writeHead(404).end();
                 return;
             }
+            let content = asset.bytes;
+            if (req.url === '/') content = content.toString().replace('lang="ko"', 'lang="' + getLanguage() + '"');
+            if (req.url === '/screen.webmanifest') content = JSON.stringify({ ...JSON.parse(content), lang: getLanguage() });
             res.writeHead(200, {
                 'Content-Type': asset.type + '; charset=utf-8',
                 'Cache-Control': 'no-store',
                 'X-Content-Type-Options': 'nosniff',
                 'Referrer-Policy': 'no-referrer',
                 'Content-Security-Policy': "default-src 'none'; manifest-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src ws://" + host + "; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
-            }).end(asset.bytes);
+            }).end(content);
         });
         const room = active = { server, sockets, viewers };
         const report = () => {
@@ -145,7 +150,7 @@ function createMobileOutput({ addresses = lanAddresses, notify = () => {} } = {}
                         if (message !== token) return ws.close(4001, 'Invalid QR');
                         clearTimeout(timeout);
                         viewers.add(ws);
-                        ws.send(JSON.stringify({ type: 'ready', now: performance.timeOrigin + performance.now() }));
+                        ws.send(JSON.stringify({ type: 'ready', language: getLanguage(), now: performance.timeOrigin + performance.now() }));
                         if (room.layout) ws.send(room.layout);
                         if (room.state) ws.send(room.state);
                         report();

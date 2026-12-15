@@ -115,6 +115,11 @@ const directorRoomStyles = `
 .room-log-row strong { color:#bcc8d3; font-weight:500; }
 .room-log-row small { text-align:right; }
 .room-state { margin:12px 0 8px; }
+.room-summary { container-type:inline-size; }
+.room-summary b { font-size:clamp(24px, 7.3cqw, 40px); }
+.room-actions button { white-space:normal; height:auto; min-height:36px; line-height:1.3; }
+.room-take-columns, .room-take-row { grid-template-columns:70px minmax(0,1fr) 114px; }
+.script-stamp { max-width:112px; }
 `;
 
 const directorRoomMarkup = `
@@ -171,11 +176,13 @@ function setupDirectorRoom() {
     const room = document.getElementById('control-room');
     if (!room) return;
     room.classList.toggle('room-take-off',!takeEnabled);
-    if (!takeEnabled) {
-        room.querySelector('.room-summary').setAttribute('aria-label','경과 시간');
-        document.getElementById('room-time-label').textContent='경과';
-        document.getElementById('room-time-label').title='첫 재생부터 출력 종료까지 · 일시정지 중에도 흐르며 다음 START에서 초기화됩니다.';
+    function timeLabels() {
+        if (takeEnabled) return;
+        room.querySelector('.room-summary').setAttribute('aria-label',t('경과 시간'));
+        document.getElementById('room-time-label').textContent=t('경과');
+        document.getElementById('room-time-label').title=t('첫 재생부터 출력 종료까지 · 일시정지 중에도 흐르며 다음 START에서 초기화됩니다.');
     }
+    timeLabels();
     const handle = document.getElementById('room-handle');
     const collapse = document.getElementById('room-collapse');
     const details = document.getElementById('room-details');
@@ -207,7 +214,7 @@ function setupDirectorRoom() {
         room.style.right = 'auto';
         collapse.querySelector('.control-icon').className = 'control-icon ' + (layout.collapsed ? 'icon-plus' : 'icon-minus');
         collapse.setAttribute('aria-expanded', String(!layout.collapsed));
-        collapse.setAttribute('aria-label', layout.collapsed ? '컨트롤룸 펼치기' : '컨트롤룸 접기');
+        collapse.setAttribute('aria-label', layout.collapsed ? t('컨트롤룸 펼치기') : t('컨트롤룸 접기'));
     }
     function saveLayout() {
         try { localStorage.setItem(storageKey, JSON.stringify(layout)); } catch (_) {}
@@ -280,7 +287,14 @@ function setupDirectorRoom() {
     let markerListKey = '';
     let logListKey = '';
     let roomLayoutKey = '';
+    // The recorder retains its original strings for stored records and JSON exports.
+    function noticeText(notice) {
+        const match = /^([TE]\d+ )(.+)$/.exec(notice);
+        return match ? match[1] + t(match[2]) : t(notice);
+    }
+    let lastState;
     function renderTake(state) {
+        lastState = state;
         if (state.takeEnabled === false) {
             document.getElementById('room-summary-time').textContent = format(state.durationMs);
             return;
@@ -288,9 +302,9 @@ function setupDirectorRoom() {
         const currentT = (state.markers || []).filter(m=>m.kind==='take'&&m.accepted!==false).at(-1);
         const currentE = (state.markers || []).filter(m=>m.kind==='edit').at(-1);
         document.getElementById('room-current-t').textContent = currentT?.id || 'T0';
-        const recordStatus = state.recording ? '기록 중' : state.resumable ? '이어가기' : state.number ? '종료' : '대기';
+        const recordStatus = state.recording ? t('기록 중') : state.resumable ? t('이어가기') : state.number ? t('종료') : t('대기');
         document.getElementById('room-compact-state').textContent=recordStatus;
-        room.querySelector('.room-current').title='세션 '+state.sessionId+' · TAKE '+state.number+' · '+recordStatus;
+        room.querySelector('.room-current').title=t('세션')+' '+state.sessionId+' · TAKE '+state.number+' · '+recordStatus;
         document.getElementById('room-current-e').textContent = currentE?.id || '';
         const nextListKey = JSON.stringify([state.sessionId,state.number,state.recording,playing,state.markers]);
         if (nextListKey!==markerListKey) {
@@ -298,18 +312,18 @@ function setupDirectorRoom() {
             const list=document.getElementById('room-take-rows');const scroll=list.scrollTop;
             list.replaceChildren();
             const passes=(state.markers||[]).filter(m=>m.kind==='take').slice().reverse();
-            document.getElementById('room-take-count').textContent=passes.length+'개';
-            if (!passes.length) {const empty=document.createElement('li');empty.className='room-list-empty';empty.textContent='재생을 시작하면 T1부터 기록됩니다.';list.append(empty);}
+            document.getElementById('room-take-count').textContent=t('{0}개', passes.length);
+            if (!passes.length) {const empty=document.createElement('li');empty.className='room-list-empty';empty.textContent=t('재생을 시작하면 T1부터 기록됩니다.');list.append(empty);}
             passes.forEach(pass=>{
                 const row=document.createElement('li');row.className='room-take-row'+(pass.accepted===false?' is-excluded':'');row.dataset.takeId=pass.id;
                 const label=document.createElement('strong');label.textContent=pass.id;
                 const times=document.createElement('span');times.className='room-take-time';times.textContent=stampTime(pass.start)+' → '+stampTime(pass.stop);
-                const status=document.createElement('small');status.textContent=pass.accepted===false?'교체됨':!pass.start?'시작 미확인':pass.stop?.estimated?'끝 위치 추정':pass.stop?'종료':state.recording&&playing&&speed>0?'낭독 중':'끝 미확인';
+                const status=document.createElement('small');status.textContent=pass.accepted===false?t('교체됨'):!pass.start?t('시작 미확인'):pass.stop?.estimated?t('끝 위치 추정'):pass.stop?t('종료'):state.recording&&playing&&speed>0?t('낭독 중'):t('끝 미확인');
                 row.append(label,times,status);list.append(row);
             });
             list.scrollTop=scroll;
         }
-        document.getElementById('room-take-status').textContent = '세션 ' + String(state.sessionId).padStart(2,'0') + ' · TAKE ' + String(state.number).padStart(2, '0') + ' · '+recordStatus;
+        document.getElementById('room-take-status').textContent = t('세션')+' ' + String(state.sessionId).padStart(2,'0') + ' · TAKE ' + String(state.number).padStart(2, '0') + ' · '+recordStatus;
         const recording = format(state.durationMs);
         const reading = format(state.readingMs);
         room.classList.toggle('room-recording',state.recording);
@@ -322,23 +336,23 @@ function setupDirectorRoom() {
         renderDirectorMarkers(state.markers || [],state.scriptHash);
         document.getElementById('room-undo').disabled = !state.canUndo;
         document.getElementById('room-start').disabled = state.recording;
-        document.getElementById('room-start').textContent=state.resumable?'저장한 기록 이어가기':state.number?'새 기록 시작':'기록 시작';
+        document.getElementById('room-start').textContent=state.resumable?t('저장한 기록 이어가기'):state.number?t('새 기록 시작'):t('기록 시작');
         document.getElementById('room-end').disabled = !state.recording;
         document.getElementById('room-export').disabled = !state.hasRecords;
-        document.getElementById('room-demo-note').textContent = state.storageError || (!state.recording
-            ? state.resumable ? 'Space 또는 ▶를 누르면 저장한 시간부터 이어갑니다.' : state.number ? '기록을 마쳤습니다. Space 또는 ▶로 새 기록을 시작합니다. 이전 기록은 보관됩니다.' : 'Space 또는 ▶로 재생과 기록을 함께 시작합니다.'
-            : playing && speed>0 && !state.positionKnown ? '중앙 가이드의 텍스트 위치를 확인할 수 없습니다. 시간은 기록되며 이 위치의 자동 감산은 보류됩니다.'
-            : state.notice || '일시정지 중에도 기록 시간은 계속 흐릅니다. 끝내려면 기록 마침을 누르세요.');
+        document.getElementById('room-demo-note').textContent = t(state.storageError) || (!state.recording
+            ? state.resumable ? t('Space 또는 ▶를 누르면 저장한 시간부터 이어갑니다.') : state.number ? t('기록을 마쳤습니다. Space 또는 ▶로 새 기록을 시작합니다. 이전 기록은 보관됩니다.') : t('Space 또는 ▶로 재생과 기록을 함께 시작합니다.')
+            : playing && speed>0 && !state.positionKnown ? t('중앙 가이드의 텍스트 위치를 확인할 수 없습니다. 시간은 기록되며 이 위치의 자동 감산은 보류됩니다.')
+            : noticeText(state.notice) || t('일시정지 중에도 기록 시간은 계속 흐릅니다. 끝내려면 기록 마침을 누르세요.'));
         const nextLogKey=JSON.stringify(state.history);
         if(nextLogKey!==logListKey) {
             logListKey=nextLogKey;
             const logs=document.getElementById('room-log-rows');logs.replaceChildren();
-            if(!state.history.length) {const empty=document.createElement('li');empty.className='room-list-empty';empty.textContent='보관 기록 없음';logs.append(empty);}
+            if(!state.history.length) {const empty=document.createElement('li');empty.className='room-list-empty';empty.textContent=t('보관 기록 없음');logs.append(empty);}
             state.history.forEach(take=>{
                 const row=document.createElement('li');row.className='room-log-row';
-                const label=document.createElement('strong');label.textContent='세션 '+take.sessionId+' · TAKE '+String(take.number).padStart(2,'0');
-                const times=document.createElement('span');times.className='room-take-time';times.textContent='기록 '+format(take.durationMs)+' · 낭독 '+format(take.okMs);
-                const status=document.createElement('small');status.textContent=take.status==='interrupted'?'중단':'종료';
+                const label=document.createElement('strong');label.textContent=t('세션')+' '+take.sessionId+' · TAKE '+String(take.number).padStart(2,'0');
+                const times=document.createElement('span');times.className='room-take-time';times.textContent=t('기록')+' '+format(take.durationMs)+' · '+t('낭독')+' '+format(take.okMs);
+                const status=document.createElement('small');status.textContent=take.status==='interrupted'?t('중단'):t('종료');
                 row.append(label,times,status);logs.append(row);
             });
         }
@@ -352,6 +366,12 @@ function setupDirectorRoom() {
     document.getElementById('room-undo').addEventListener('click', () => send('takeUndo'));
     addEventListener('message', event => {
         if (event.source === window.opener && event.data?.cmd === 'takeState') renderTake(event.data.val);
+    });
+    addEventListener('ui-language', () => {
+        markerListKey = logListKey = '';
+        timeLabels();
+        if (lastState) renderTake(lastState);
+        fitRoom();
     });
     send('takeStateRequest');
 }

@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="/feelm-prompt.png">
 <link rel="icon" href="/feelm-prompt.svg">
 <link rel="stylesheet" href="/screen.css">
+<script src="/ui-language.js" defer></script>
 <script src="/playback-clock.js" defer></script>
 <script src="/display.js" defer></script>
 <script src="/scan.js" defer></script>
@@ -22,7 +23,7 @@
 <body>
 <div id="viewer">
 <main id="output" hidden aria-label="대본">
-    <div id="stage"><div id="lines"></div><div id="guide"></div></div>
+    <div id="stage"><div id="lines" lang=""></div><div id="guide"></div></div>
     <aside id="info"><div id="time"><span id="time-label"></span> <b id="time-digits"></b></div><div id="track"><div id="progress"></div></div></aside>
 </main>
 <section id="standby" role="status">

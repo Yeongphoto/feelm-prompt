@@ -115,11 +115,28 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         assert.equal(restored.mirror, true); assert.equal(restored.dirty, false);
         await editor.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
         editor.show(); await editor.webContents.capturePage().then(image => fs.writeFileSync(path.join(path.dirname(output), 'desktop-smoke-project.png'), image.toPNG()));
+        const langCheck = require('./language-smoke.cjs');
+        const snapshot = () => editor.webContents.executeJavaScript(`(() => {
+            const p=projectFiles.buildProject();
+            return {dirty:projectFiles.isDirty(), name:document.getElementById('project-name').textContent, view:p.view, script:p.script, settings:p.settings};
+        })()`);
+        const beforeSwitch = await snapshot();
+        assert.equal(beforeSwitch.dirty,false);
+        assert.equal(beforeSwitch.name,path.basename(a));
+        assert.deepEqual(beforeSwitch.view,saved.view);
+        await editor.webContents.executeJavaScript("languageMenu.focus()");
+        for (const code of ['ja','en','ko']) {
+            await langCheck.choose(editor,code);
+            assert.deepEqual(await snapshot(),beforeSwitch);
+        }
+        await editor.webContents.executeJavaScript("languageMenu.blur()");
+        report.loadedProjectLanguageSwitchPreservesCaretAndSavedState = true;
         report.projectNativeSaveOpen = true;
 
         // A renderer without preload exercises the exact web file-handle path and common file format.
-        web = new BrowserWindow({ show: false, width: 1440, height: 960, webPreferences: { contextIsolation: true, sandbox: true } });
+        web = new BrowserWindow({ show: false, width: 1440, height: 960, webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false } });
         await web.loadFile(path.join(__dirname, '..', 'public', 'index.html'));
+        await require('./language-smoke.cjs').editorCheck(web,output,report);
         const webEdit = code => web.webContents.executeJavaScript(code);
         assert.equal(await webEdit("document.getElementById('mobile-open').offsetHeight"), 0);
         report.mobileButtonBelowMonitorsInDesktopOnly = true;

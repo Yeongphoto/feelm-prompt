@@ -4,6 +4,8 @@ const path = require('node:path');
 const { orderDisplays, promptWindowOptions } = require('./display-layout.cjs');
 const { createProjectStore } = require('./project-store.cjs');
 
+const ui = require('../public/ui-language.js');
+const { t } = ui;
 let editor;
 let updates;
 let updateTimer;
@@ -15,8 +17,9 @@ const userDataPath = smokeOutput ? path.join(path.dirname(smokeOutput), 'smoke-p
     : path.join(app.getPath('appData'), 'invide-teleprompter-hosting');
 fs.mkdirSync(userDataPath, { recursive: true });
 app.setPath('userData', userDataPath);
-const projectStore = createProjectStore({ dialog, parent: () => editor });
+const projectStore = createProjectStore({ dialog, t, parent: () => editor });
 const mobile = require('./mobile-output.cjs').createMobileOutput({
+    getLanguage: () => ui.language,
     addresses: smokeOutput ? () => [{name:'Local test',address:'127.0.0.1'}] : undefined,
     notify: state => {
         if (editor && !editor.isDestroyed()) editor.webContents.send('mobile:status', state);
@@ -49,6 +52,7 @@ function createEditor() {
         backgroundColor: '#09090b',
         webPreferences: {
             preload: path.join(__dirname, 'preload.cjs'),
+            additionalArguments: ['--feelm-locale=' + ui.resolve(null, app.getPreferredSystemLanguages())],
             backgroundThrottling: false,
             nodeIntegration: false, contextIsolation: true, sandbox: true
         }
@@ -56,9 +60,9 @@ function createEditor() {
     editor.removeMenu();
     editor.webContents.on('will-prevent-unload', event => {
         const choice = dialog.showMessageBoxSync(editor, {
-            type: 'question', title: '저장하지 않은 변경사항',
-            message: '저장하지 않은 변경사항이 있습니다. 저장하지 않고 종료할까요?',
-            buttons: ['계속 편집', '저장하지 않고 종료'], defaultId: 0, cancelId: 0
+            type: 'question', title: t('저장하지 않은 변경사항'),
+            message: t('저장하지 않은 변경사항이 있습니다. 저장하지 않고 종료할까요?'),
+            buttons: [t('계속 편집'), t('저장하지 않고 종료')], defaultId: 0, cancelId: 0
         });
         if (choice === 1) event.preventDefault();
     });
@@ -130,6 +134,12 @@ function createEditor() {
 function requireEditor(event) {
     if (!editor || editor.isDestroyed() || event.sender !== editor.webContents) throw new Error('Invalid sender');
 }
+ipcMain.on('teleprompter:language', (event, language) => {
+    if (event.sender !== editor?.webContents || event.senderFrame !== editor.webContents.mainFrame) return;
+    if (!ui.languages.includes(language)) return;
+    ui.select(language);
+    mobile.publish('language', language);
+});
 ipcMain.handle('mobile:addresses', event => { requireEditor(event); return mobile.addresses(); });
 ipcMain.handle('mobile:start', (event, address) => { requireEditor(event); return mobile.start(address); });
 ipcMain.handle('mobile:stop', event => { requireEditor(event); mobile.stop(); });
@@ -166,9 +176,9 @@ ipcMain.handle('teleprompter:project-confirm-replace', async (event, action) => 
     requireEditor(event);
     const creating = action === 'new';
     const result = await dialog.showMessageBox(editor, {
-        type: 'question', title: creating ? '새 프로젝트' : '프로젝트 불러오기',
-        message: creating ? '저장하지 않은 변경사항이 있습니다. 저장하지 않고 새 프로젝트를 만들까요?' : '저장하지 않은 변경사항이 있습니다. 저장하지 않고 선택한 프로젝트를 불러올까요?',
-        buttons: ['취소', creating ? '새 프로젝트' : '불러오기'], defaultId: 0, cancelId: 0
+        type: 'question', title: creating ? t('새 프로젝트') : t('프로젝트 불러오기'),
+        message: creating ? t('저장하지 않은 변경사항이 있습니다. 저장하지 않고 새 프로젝트를 만들까요?') : t('저장하지 않은 변경사항이 있습니다. 저장하지 않고 선택한 프로젝트를 불러올까요?'),
+        buttons: [t('취소'), creating ? t('새 프로젝트') : t('불러오기')], defaultId: 0, cancelId: 0
     });
     return result.response === 1;
 });

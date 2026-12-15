@@ -94,6 +94,12 @@ async function run({ editor, prompts, mobile, output, report }) {
         })()`), true);
         assert.equal(await view("typeof window.teleprompterDesktop"), 'undefined');
         await until('standby', () => view("document.getElementById('status').textContent.includes('연결됨')"));
+        const { languages, choose } = require('./language-smoke.cjs');
+        for (const code of languages) {
+            await choose(editor, code);
+            await until('standby language', () => view(`document.documentElement.lang==='${code}' && document.getElementById('status').textContent===t('모바일 화면 연결됨')`));
+            if (code!=='ko') assert.equal(await view("/[가-힣]/.test(document.body.innerText+document.title)"),false);
+        }
         await save(viewer, 'standby');
         const isFull = () => view("document.fullscreenElement === document.getElementById('viewer')");
         const leaveFull = async () => {
@@ -136,6 +142,12 @@ async function run({ editor, prompts, mobile, output, report }) {
         assert.equal(await view("Array.from(document.querySelectorAll('#lines span')).every(n=>n.getBoundingClientRect().width<=innerWidth*.81)"), true);
         assert.equal(await view("document.getElementById('tools').hidden"), true);
         assert.equal(await isFull(), true);
+        for (const code of languages) {
+            await choose(editor,code);
+            await until('clock language', () => view(`document.documentElement.lang==='${code}' && document.getElementById('time-label').textContent===t('경과')`));
+            assert.ok(await centerDistance()<1);
+        }
+        report.mobileLanguagesWhilePairedAndReading = true;
         await assertScriptPainted('landscape');
         // Some transitions expose zero dimensions for one frame without a follow-up window resize.
         await view(`(async () => {

@@ -51,9 +51,13 @@ const editorLayout = (() => {
     expand.addEventListener('click', () => {
         const expanded = document.getElementById('editor-container').classList.toggle('expanded');
         expand.setAttribute('aria-pressed', String(expanded));
-        expand.title = expanded ? '편집 영역 복원' : '편집 영역 확대';
-        expand.setAttribute('aria-label', expand.title);
+        updateLabel();
     });
+    function updateLabel() {
+        expand.title = t(expand.getAttribute('aria-pressed') === 'true' ? '편집 영역 복원' : '편집 영역 확대');
+        expand.setAttribute('aria-label', expand.title);
+    }
+    addEventListener('ui-language', updateLabel);
 
     function center(rect) {
         if (!rect?.height) return false;
