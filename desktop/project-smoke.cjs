@@ -245,8 +245,13 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         })()`), ['96px', '144px', 'center', '12%', '76%']);
         assert.equal(await web.webContents.executeJavaScript('projectFiles.saveProject()'), true);
         assert.equal(await web.webContents.executeJavaScript('webPickerCount'), 0, 'Save must overwrite the opened web file');
+        await webEdit("window.webHandle = {...webHandle, name:'Second copy.prt'};true");
         assert.equal(await web.webContents.executeJavaScript('projectFiles.saveProject(true)'), true);
         assert.equal(await web.webContents.executeJavaScript('webPickerCount'), 1);
+        const filenameAndTooltip = () => webEdit("(() => {const label = document.querySelector('#project-name');return [label.textContent,label.title]})()");
+        await langCheck.choose(web, 'es');
+        assert.deepEqual(await filenameAndTooltip(), ['Second copy.prt','Second copy.prt']);
+        await langCheck.choose(web, 'ko');
         const webContents = await web.webContents.executeJavaScript('fileText');
         fs.writeFileSync(b, webContents); nextOpen = b;
         assert.equal(await editor.webContents.executeJavaScript('projectFiles.loadProject()'), true);
@@ -289,6 +294,10 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
         await web.webContents.executeJavaScript("window.showSaveFilePicker=undefined;window.showOpenFilePicker=undefined;window.prompt=()=> '웹 다운로드 검증.prt';true");
         assert.equal(await web.webContents.executeJavaScript('projectFiles.saveProject(true)'),true);
         assert.equal(await downloaded,'completed');
+        await langCheck.choose(web, 'ja');
+        assert.deepEqual(await filenameAndTooltip(), ['웹 다운로드 검증.prt','웹 다운로드 검증.prt']);
+        await langCheck.choose(web, 'ko');
+        report.webFilenameAndTooltipAfterSaveAsAndDownload=true;
         require('../public/project-format.js').parse(fs.readFileSync(fallbackPath,'utf8'));
         assert.equal(await web.webContents.executeJavaScript('projectFiles.isDirty()'),true,'Download completion cannot be confirmed by page code');
         assert.equal(await web.webContents.executeJavaScript("(()=>{const event=new Event('beforeunload',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;})()"),true);
@@ -363,8 +372,12 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
             const htmlDownloaded=new Promise(resolve=>web.webContents.session.once('will-download',(_event,item)=>{
                 item.setSavePath(htmlPath);item.once('done',(_e,state)=>resolve(state));
             }));
+            await langCheck.choose(web, 'es');
             await web.webContents.executeJavaScript('saveScript()');assert.equal(await htmlDownloaded,'completed');
+            await langCheck.choose(web, 'ko');
             const html=fs.readFileSync(htmlPath,'utf8');assert.ok(html.includes(png));assert.ok(!html.includes(address));
+            assert.match(html, /<html lang="ko">/);
+            report.htmlLanguageIndependentOfInterface=true;
             await editor.webContents.executeJavaScript(`(() => {
                 const picker=document.getElementById('fileInput');const clipboard=new DataTransfer();
                 clipboard.items.add(new File([${JSON.stringify(html)}],'이미지.html',{type:'text/html'}));picker.files=clipboard.files;loadScript({target:picker});

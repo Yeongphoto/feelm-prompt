@@ -4,7 +4,7 @@ Put your script on a teleprompter, a second monitor, or a tablet and control pla
 
 **Interface languages** · 한국어 · English · 日本語 · 简体中文 · Español
 
-[Open the web editor](https://invide-teleprompter.web.app/) · [Windows x64 Setup](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.22/FEELM-PROMPT-1.6.022-x64-Setup.exe) · [Portable ZIP](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.22/FEELM-PROMPT-1.6.022-x64-Portable.zip) · [1.6.022 release notes](https://github.com/Yeongphoto/feelm-prompt/releases/tag/v1.6.22)
+[Open the web editor](https://invide-teleprompter.web.app/) · [Windows x64 Setup](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.23/FEELM-PROMPT-1.6.023-x64-Setup.exe) · [Portable ZIP](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.23/FEELM-PROMPT-1.6.023-x64-Portable.zip) · [1.6.023 release notes](https://github.com/Yeongphoto/feelm-prompt/releases/tag/v1.6.23)
 
 [Get the source](https://github.com/Yeongphoto/feelm-prompt/archive/refs/heads/main.zip) · [한국어 안내](#한국어-안내) · [MIT license](LICENSE)
 
@@ -12,7 +12,7 @@ Put your script on a teleprompter, a second monitor, or a tablet and control pla
 
 1. Open the **web editor** in Chrome or Edge, or run the **Windows x64 Setup** installer. For **Portable**, extract the entire ZIP and open `FEELM PROMPT.exe`.
 2. Choose **Language** next to the globe at the top of the editor. The web editor and Windows app each remember your choice. The controls and connected displays change language while your script stays as written.
-3. Replace the sample script with your text. Keep **MONITOR 1** on for the director controls. For a second display, enable **MONITOR 2** and choose horizontal or vertical mirroring if needed.
+3. Replace the sample script with your text. Keep **MONITOR 1** on for the director controls. You can use up to three displays and set horizontal or vertical mirroring separately on **MONITOR 2** and **MONITOR 3**.
 4. Click **START**. On the web, allow pop-ups and window management when prompted. In the output window, press **Space** to play or pause, **← / →** to adjust speed, **↑ / ↓** to move one line, and **Esc** to close the outputs.
 
 ![FEELM PROMPT 1.6.022 Windows editor with an English sample script, display controls and mobile pairing](Docs/images/editor-en-1.6.022.png)
@@ -32,7 +32,7 @@ Install [Node.js](https://nodejs.org/) 22.12 or newer. Extract the source ZIP, o
 
 FEELM PROMPT는 웹과 Windows에서 사용할 수 있는 오픈소스 프롬프터입니다. [MIT 라이선스](LICENSE)
 
-[웹 편집기 열기](https://invide-teleprompter.web.app/) · [Windows x64 설치판](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.22/FEELM-PROMPT-1.6.022-x64-Setup.exe) · [포터블 ZIP](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.22/FEELM-PROMPT-1.6.022-x64-Portable.zip) · [1.6.022 릴리스 안내](https://github.com/Yeongphoto/feelm-prompt/releases/tag/v1.6.22)
+[웹 편집기 열기](https://invide-teleprompter.web.app/) · [Windows x64 설치판](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.23/FEELM-PROMPT-1.6.023-x64-Setup.exe) · [포터블 ZIP](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.23/FEELM-PROMPT-1.6.023-x64-Portable.zip) · [1.6.023 릴리스 안내](https://github.com/Yeongphoto/feelm-prompt/releases/tag/v1.6.23)
 
 **1.6.022**부터 웹과 Windows 앱에서 상단 지구본 옆 **언어** 메뉴로 한국어, English, 日本語, 简体中文, Español을 선택할 수 있습니다. 처음에는 기기 언어를 사용하며 지원하지 않는 언어인 경우 영어로 시작합니다. 선택한 언어는 웹과 앱에 각각 저장되며 대본과 프로젝트 파일에는 영향을 주지 않습니다.
 
@@ -57,7 +57,7 @@ FEELM PROMPT는 웹과 Windows에서 사용할 수 있는 오픈소스 프롬프
 - HTTPS 또는 localhost의 지원되는 Chrome/Edge도 파일 선택과 덮어쓰기를 사용합니다. 미지원 브라우저는 파일 다운로드와 선택으로 동작하며, 다른 이름으로 저장에서 파일 이름을 입력할 수 있습니다. 다운로드 완료는 페이지가 확인하지 못하므로 실제 다운로드된 파일을 확인하세요.
 - 불러올 때 기존 출력창을 닫고 저장 당시 상태를 복원합니다. 진행 중 저장한 TAKE는 시간이 멈춘 상태로 불러오고 START → Space로 같은 TAKE의 저장된 시간부터 다음 T를 기록합니다. 파일을 닫아 둔 시간은 포함하지 않습니다. 이미 종료한 TAKE 다음에는 새 TAKE가 시작됩니다.
 - 미저장 변경사항은 파일명 옆에 표시하고 불러오기/종료 시 확인합니다. 잘못된 파일과 불러오기 취소는 현재 대본·기록을 유지합니다. 한도는 파일당 50MB입니다.
-- 기존 `.html` 대본은 **HTML 가져오기**, 대본만 별도 저장은 **HTML 내보내기**를 사용합니다. 이 기능은 프로젝트 전체 저장과 구분됩니다.
+- 기존 `.html` 대본은 **HTML 가져오기**, 대본만 별도 저장은 **HTML 내보내기**를 사용합니다. 내보낼 때 기기에서 본문을 분석해 다섯 가지 지원 언어 중 하나를 HTML 문서 언어로 지정합니다. 짧거나 여러 언어가 섞인 대본은 판별이 부정확할 수 있으며, 판별 근거가 부족하면 언어 속성을 생략합니다. 대본 내용은 바뀌지 않습니다.
 - 프로젝트 파일은 **수동 저장**입니다. 기록의 로컬 자동 저장은 계속되지만 대본·설정까지 파일에 자동 저장하는 기능은 후속 단계입니다.
 - 이미지는 붙여넣을 때 Base64로 내장해 `.prt`와 HTML 파일 하나에 함께 저장합니다(1.6.001). PNG/JPEG/GIF/WebP/BMP/AVIF를 지원하고 변환하는 이미지 한 장은 10MB 이하입니다. 외부 사이트에서 다운로드를 막으면 이미지 파일을 복사해 다시 붙여넣어 주세요. 불러오기에서도 이미지를 유지하며 별도 이미지 폴더는 필요하지 않습니다.
 
@@ -152,8 +152,8 @@ MONITOR 1은 START 시 편집기가 있는 화면에 배치됩니다. MONITOR 2�
 
 빌드 결과는 `release/`에 생성됩니다.
 
-- `FEELM-PROMPT-1.6.022-x64-Setup.exe`는 Windows 설치 프로그램입니다.
-- `FEELM-PROMPT-1.6.022-x64-Portable.zip`은 압축을 풀고 `FEELM PROMPT.exe`를 실행합니다.
+- `FEELM-PROMPT-1.6.023-x64-Setup.exe`는 Windows 설치 프로그램입니다.
+- `FEELM-PROMPT-1.6.023-x64-Portable.zip`은 압축을 풀고 `FEELM PROMPT.exe`를 실행합니다.
 
 앱에는 HTML이 포함되어 인터넷 없이 실행할 수 있습니다. 웹 업데이트는 `npm run deploy`, 앱 업데이트는 다시 빌드한 실행 파일 배포로 반영합니다. 웹 주소를 Chrome에서 열면 Chrome의 권한 조건이 그대로 적용됩니다. 실행 파일은 현재 코드 서명 인증서 없이 빌드합니다.
 

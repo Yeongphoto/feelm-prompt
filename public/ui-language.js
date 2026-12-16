@@ -48,7 +48,7 @@
         ["대본 편집","Script editor","原稿の編集","编辑脚本","Editor de guion"],
         ["※프롬프터 사용법","How to use the teleprompter","プロンプターの使い方","提词器使用方法","Cómo usar el teleprónter"],
         ["1) 내용을 작성하고 START를 누르면 작동창이 전체 화면으로 팝업 됩니다.","1) Type your script and click START to open the full-screen prompt.","1) 原稿を入力し、START で全画面表示します。","1) 输入脚本，点击 START 打开全屏提词窗口。","1) Escribe tu guion y pulsa START para abrirlo a pantalla completa."],
-        ["2) 듀얼 모니터를 지원합니다. (단독 방향 수정)","2) Choose your displays and set mirroring for each one.","2) モニターごとに出力と反転を設定できます。","2) 选择显示器，分别设置镜像方向。","2) Elige las pantallas y ajusta el reflejo de cada una."],
+        ["2) 모니터를 최대 3대까지 사용할 수 있습니다. 모니터 2와 3은 각각 반전 방향을 설정할 수 있습니다.","2) Use up to three monitors. Set mirroring separately for monitors 2 and 3.","2) モニターは最大3台まで使用できます。モニター2と3は個別に反転方向を設定できます。","2) 最多可使用 3 台显示器。显示器 2 和 3 可分别设置镜像方向。","2) Usa hasta tres monitores. Ajusta la orientación de los monitores 2 y 3 por separado."],
         ["3) [방향키]와 [스페이스]로 수동으로 작동시킬 수 있습니다.","3) Press Space to play or pause. Use the arrow keys to move or change speed.","3) スペースキーで再生・一時停止、矢印キーで移動・速度調整ができます。","3) 按空格键播放或暂停，按方向键移动或调速。","3) Usa la barra espaciadora para reproducir o pausar y las flechas para moverte o cambiar la velocidad."],
         ["4) 저장·다른 이름으로 저장·불러오기로 대본과 기록을 하나의 프로젝트 파일로 관리합니다.","4) Save your script and take log together in a project file.","4) 原稿と記録を一つのプロジェクトファイルに保存できます。","4) 将脚本和记录保存在同一个项目文件中。","4) Guarda el guion y el registro de tomas en un mismo proyecto."],
         ["출력 설정","Output settings","出力設定","输出设置","Ajustes de salida"],
@@ -69,7 +69,7 @@
         ["미리보기만","Preview only","プレビューのみ","仅预览","Solo vista previa"],
         ["자료는 .prt 파일에 저장되지 않습니다.","Slides are not saved in .prt files.","資料は .prt ファイルに保存されません。","课件不会保存到 .prt 文件中。","Las diapositivas no se guardan en el archivo .prt."],
         ["재생 조작","Playback controls","再生操作","播放控制","Reproducción"],
-        ["재생 / 정지","Play / pause","再生 / 停止","播放 / 暂停","Reproducir / pausar"],
+        ["재생 / 일시정지","Play / pause","再生 / 一時停止","播放 / 暂停","Reproducir / pausar"],
         ["한 줄 이동","Move one line","1 行移動","移动一行","Mover una línea"],
         ["속도 조절","Adjust speed","速度調整","调节速度","Ajustar velocidad"],
         ["대본 이동","Scroll script","原稿を移動","滚动脚本","Desplazar guion"],
@@ -324,6 +324,12 @@
         ["편집기 위쪽 언어 메뉴에서 한국어, 영어, 일본어, 중국어 간체, 스페인어로 바로 바꿀 수 있습니다.","Use the menu at the top of the editor to switch between Korean, English, Japanese, Simplified Chinese and Spanish.","エディター上部から韓国語、英語、日本語、簡体字中国語、スペイン語に切り替えられます。","通过编辑器顶部的菜单可切换韩语、英语、日语、简体中文和西班牙语。","Cambia entre coreano, inglés, japonés, chino simplificado y español en la parte superior del editor."],
         ["다음에 열 때도 선택한 언어를 기억합니다.","Your choice is remembered the next time you open the editor.","次回も選んだ言語で開きます。","下次打开时会记住你的语言选择。","El editor recuerda el idioma la próxima vez que lo abras."],
         ["대본은 그대로 두고 감독 화면과 연결된 모바일 화면의 안내도 함께 바뀝니다.","Director and connected mobile controls switch languages too. Your script stays as written.","原稿を変更せず、ディレクター画面と接続中のモバイル画面の表示も切り替わります。","导演屏幕和已连接的移动屏幕会同步切换语言，脚本内容保持不变。","Los controles de dirección y la pantalla móvil conectada también cambian de idioma. El guion se conserva intacto."],
+        ["작은 화면에서도 다섯 언어로 대본을 더 편하게 편집할 수 있습니다.","Editing on smaller screens is easier in all five languages.","どの表示言語でも小さな画面で原稿を編集しやすくなりました。","五种界面语言下的小屏幕编辑体验均有改善。","Ahora es más fácil editar en pantallas pequeñas en los cinco idiomas."],
+        ["창이 좁아지면 일부 버튼과 도구 이름이 아이콘으로 바뀌어 저장 상태와 여백 수치가 보입니다.","In narrow windows, icons replace some labels to keep the save status and margin value visible.","ウィンドウが狭いときは一部のボタンやツール名をアイコンに切り替え、保存状態と余白の数値を表示します。","窗口较窄时，部分按钮和工具名称会变为图标，让保存状态和边距数值保持可见。","En ventanas estrechas, algunos botones y herramientas se muestran como iconos para que se vean el estado de guardado y el valor de los márgenes."],
+        ["웹에서 다른 이름으로 저장한 뒤 파일명에 마우스를 올리면 새 이름이 표시됩니다.","After using Save as on the web, hovering over the filename shows the new name.","ウェブ版で「名前を付けて保存」した後、ファイル名にマウスを合わせると新しい名前が表示されます。","在网页版中使用“另存为”后，将鼠标悬停在文件名上即可看到新名称。","Tras usar Guardar como en la web, al pasar el cursor sobre el nombre del archivo se muestra el nuevo nombre."],
+        ["HTML로 내보낼 때 대본 언어를 기기에서 판별해 문서에 표시합니다. 판별하기 어려우면 언어를 비워 둡니다.","HTML export detects the script language on your device and sets the document language. If unsure, it leaves the language unset.","HTML 書き出し時に端末内で原稿の言語を判定し、文書に設定します。判定できない場合は設定しません。","导出 HTML 时，会在本机识别脚本语言并设置文档语言。无法确定时不设置语言。","Al exportar a HTML, el dispositivo identifica el idioma del guion y lo asigna al documento. Si hay dudas, lo deja sin especificar."],
+        ["시작 안내에 모니터 최대 3대 지원과 반전 설정 방법을 추가했습니다.","The starter guide explains how to use up to three monitors and set mirroring.","最初の案内に、モニターを最大3台まで使えることと反転設定について追記しました。","入门指南新增了最多支持 3 台显示器及镜像设置的说明。","La guía inicial explica cómo usar hasta tres monitores y configurar el reflejo."],
+        ["한국어와 일본어 단축키 안내에서 스페이스 키의 동작을 재생과 일시정지로 명확히 표시했습니다.","The Korean and Japanese shortcut guides now label Space as play and pause.","韓国語と日本語のショートカット一覧で、スペースキーの操作を「再生 / 一時停止」と明記しました。","韩语和日语快捷键说明现已明确标注空格键用于播放和暂停。","Las guías de atajos en coreano y japonés aclaran que la barra espaciadora permite reproducir y pausar."],
     ];
     const messages = new Map(rows.map(row => [row[0], row]));
     const storageKey = 'feelm.ui.language';

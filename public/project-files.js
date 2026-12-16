@@ -16,6 +16,12 @@
     let error = '';
     let statusTimer;
 
+    function setFilename(filename, path = filename) {
+        name = filename;
+        nameLabel.textContent = filename;
+        nameLabel.title = path;
+    }
+
     function caretAtOffset(offset) {
         const walker = document.createTreeWalker(input, NodeFilter.SHOW_TEXT);
         let node;
@@ -77,7 +83,6 @@
         if (busy || error) return;
         const currentSignature = signature();
         const dirty = currentSignature !== (savedSignature ?? initialSignature);
-        nameLabel.textContent = name;
         statusLabel.dataset.state = dirty ? 'dirty' : 'saved';
         statusLabel.textContent = t(downloadSignature !== null && currentSignature === downloadSignature
             ? '다운로드 요청됨 · 파일 확인' : dirty ? '저장하지 않은 변경사항' : savedSignature === null ? '저장 전' : '저장됨');
@@ -85,7 +90,7 @@
     }
     let busyLabel = '';
     addEventListener('ui-language', () => {
-        if (!hasFilename) nameLabel.textContent = nameLabel.title = name = t('제목 없음.prt');
+        if (!hasFilename) setFilename(t('제목 없음.prt'));
         if (busy || error) statusLabel.textContent = t(error || busyLabel);
         else refreshStatus();
     });
@@ -206,17 +211,19 @@
                 const result = await desktop.saveProject({ contents, saveAs, suggestedName: name });
                 if (result.error) throw new Error(result.error);
                 if (result.canceled) return false;
-                name = result.name; nameLabel.title = result.path;
+                setFilename(result.name, result.path);
             } else if (target) {
                 const writable = await target.createWritable();
                 try { await writable.write(contents); await writable.close(); }
                 catch (cause) { await writable.abort().catch(() => {}); throw cause; }
-                fileHandle = target; name = target.name;
+                fileHandle = target;
+                setFilename(target.name);
             } else {
                 const blob = new Blob([contents], { type: 'application/json;charset=utf-8' });
                 const url = URL.createObjectURL(blob); const link = document.createElement('a');
                 link.href = url; link.download = downloadName; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-                name = downloadName;
+                fileHandle = null;
+                setFilename(downloadName);
                 hasFilename = true; downloadSignature = checkpoint;
                 // A download request cannot confirm completion; keep the unsaved-change guard.
                 return true;
@@ -263,7 +270,7 @@
             applyProject(project);
             if (desktop) await desktop.acceptProjectOpen(selected.token);
             else fileHandle = selected.handle;
-            name = selected.name; nameLabel.title = name;
+            setFilename(selected.name);
             savedSignature = signature(); downloadSignature = null; hasFilename = true;
             return true;
         } catch (cause) { if (cause.name !== 'AbortError') reportError(cause); return false; }
@@ -288,7 +295,7 @@
             applyProject(project);
             takeRecorder.persist(true);
             fileHandle = null; savedSignature = null; downloadSignature = null; hasFilename = false;
-            name = t('제목 없음.prt'); nameLabel.title = name;
+            setFilename(t('제목 없음.prt'));
             initialSignature = signature();
             return true;
         } catch (cause) { reportError(cause); return false; }
@@ -314,5 +321,6 @@
         else if (takeRecordingEnabled) takeRecorder.end('편집기 종료');
     });
     window.projectFiles = { buildProject, applyProject, saveProject, loadProject, newProject, isDirty, refreshStatus, queueStatus, sanitizeScript };
+    setFilename(name);
     refreshStatus();
 })();

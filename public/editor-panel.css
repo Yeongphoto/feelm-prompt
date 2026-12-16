@@ -274,8 +274,70 @@ button, select { font-family: inherit; }
 :lang(ja) .slide-note, :lang(zh) .slide-note, #mobile-dialog:is(:lang(ja), :lang(zh)) { word-break: normal; }
 .slide-destination { gap: 5px; flex-wrap: wrap; }
 #slide-target { max-width: 100%; }
-.editor-card .project-info { flex: none; min-width: max-content; max-width: none; }
-#project-name { max-width: 18vw; }
+/* Use the space available in each row, including when START shares the file row. */
+.project-bar { container: files / inline-size; }
+.editor-tools { container: tools / inline-size; }
+.project-info { min-width: 0; }
+#project-name { min-width: 48px; max-width: 18vw; }
+#image-status:empty { display: none; }
+.html-actions b, .tool-label svg { display: none; }
+.tool-label svg {
+    width: 16px; height: 16px; color: #c6ced7;
+    stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; fill: none;
+}
+.toolbar strong { color: var(--accent-color); font-size: 12px; margin-right: 4px; }
+.toolbar .tool-label:not(:first-child) { margin-left: 6px; }
+@container files (max-width: 1260px) {
+    .project-bar .tool-group { gap: 5px; }
+    .project-bar button { padding: 0 6px; gap: 4px; }
+    .project-info { flex-direction: column; align-items: end; gap: 1px; text-align: right; }
+    #project-name { max-width: 100%; }
+}
+/* Keep localized button names available to screen readers and in the tooltips. */
+@container files (max-width: 1050px) {
+    .project-actions button > span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+    .project-actions button { width: 36px; }
+}
+@container files (max-width: 800px) {
+    .html-actions button > span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+    .html-actions b { display: inline; font-weight: 500; }
+    .project-bar .tool-group { gap: 3px; }
+    .project-bar button { padding: 0 4px; }
+    .project-actions button { width: 31px; }
+    .project-info { font-size: 11px; }
+    #project-status { white-space: normal; }
+}
+@container tools (max-width: 1420px) {
+    .toolbar { gap: 8px; padding-inline: 10px; }
+    .toolbar .tool-group { gap: 4px; }
+    .toolbar .tool-label { margin-right: 0; }
+    .toolbar input[type="range"] { width: 72px; }
+}
+@container tools (max-width: 1320px) {
+    .editor-view span { display: none; }
+    .editor-view { padding: 0 8px; }
+}
+@container tools (max-width: 1190px) {
+    .toolbar strong { display: none; }
+    .toolbar .tool-btn { padding-inline: 5px; width: 28px; }
+    .toolbar .apply-btn { padding-inline: 5px; }
+    .toolbar input[type="color"] { width: 34px; }
+    .toolbar input[type="range"] { width: 64px; }
+}
+@container tools (max-width: 1060px) {
+    .toolbar { gap: 5px; padding-inline: 6px; }
+    .toolbar .tool-group { gap: 3px; }
+    .tool-label:has(+ input[type="color"]) span { display: none; }
+    .tool-label:has(+ input[type="color"]) svg { display: block; }
+    .toolbar .tool-label:not(:first-child) { margin-left: 3px; }
+    .toolbar input[type="range"] { width: 54px; margin-inline: 0; }
+    .toolbar input[type="color"] { width: 30px; }
+    .toolbar .tool-label { font-size: 11px; }
+}
+@container tools (max-width: 950px) {
+    .tool-label span { display: none; }
+    .tool-label svg { display: block; }
+}
 #project-status[data-state="error"], #image-status { max-width: min(42vw, 560px); overflow-wrap: anywhere; }
 .mobile-options, .update-footer, .update-versions { flex-wrap: wrap; }
 #mobile-open.active { height: auto; min-height: 36px; flex-wrap: wrap; padding-block: 5px; }

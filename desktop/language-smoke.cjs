@@ -43,15 +43,16 @@ async function editorCheck(win, output, report) {
     })()`);
     const edited = await project();
     assert.equal(edited.dirty, true);
-    for (const [width, height] of [[900,560],[1366,768],[1600,900]]) {
+    for (const [width, height] of [[900,560],[1024,680],[1280,720],[1366,768],[1600,900]]) {
         win.setContentSize(width,height);
+        await settle();
         for (const [i, code] of languages.entries()) {
             await choose(win, code);
             if (desktop && width===900) await settle();
             const info = await run(`(() => {
                 const get = selector => document.querySelector(selector);
                 const bounds = selector => get(selector).getBoundingClientRect();
-                const issues = [...document.querySelectorAll('header, .editor-sidebar, .sidebar-scroll, .monitor-row, .shortcut-list div, .take-mode, .open-btn, #slide-load, #mobile-open')]
+                const issues = [...document.querySelectorAll('header, .toolbar, .project-bar, .editor-sidebar, .sidebar-scroll, .monitor-row, .shortcut-list div, .take-mode, .open-btn, #slide-load, #mobile-open')]
                     .filter(el => el.offsetWidth && el.scrollWidth > el.clientWidth + 1)
                     .map(el => [el.id || el.className, el.clientWidth, el.scrollWidth]);
                 const clone = document.body.cloneNode(true);
@@ -60,7 +61,8 @@ async function editorCheck(win, output, report) {
                     [el.title,el.getAttribute('aria-label'),el.getAttribute('alt')].join(' ')).join(' ');
                 return {
                     lang:document.documentElement.lang, save:get('#project-save').textContent,
-                    fits:bounds('.open-btn').bottom <= innerHeight && bounds('.editor-sidebar').left >= bounds('.editor-viewport').right &&
+                    fits:bounds('#marginVal').right <= bounds('.toolbar').right && bounds('#project-status').right <= bounds('.project-bar').right &&
+                        bounds('.open-btn').bottom <= innerHeight && bounds('.editor-sidebar').left >= bounds('.editor-viewport').right &&
                         bounds('.take-mode').top >= bounds('.sidebar-scroll').bottom && bounds('#ui-language').right <= innerWidth,
                     issues, leftover:(labels + clone.textContent).match(/[가-힣]+/g)
                 };
@@ -69,6 +71,18 @@ async function editorCheck(win, output, report) {
             assert.equal(info.save,save[i]);
             assert.ok(info.fits, JSON.stringify([width,height,code,info]));
             assert.deepEqual(info.issues, [], JSON.stringify([width,height,code,info]));
+            if (code === 'ja') assert.ok(await run("document.querySelector('.shortcut-list').textContent.includes('再生 / 一時停止')"));
+            if (width === 900 || width === 1366) {
+                assert.ok(await run(`(() => {
+                    const toggle = document.querySelector('#editor-expand');
+                    toggle.click();
+                    const bar = document.querySelector('.project-bar');
+                    const fits = bar.scrollWidth <= bar.clientWidth + 1 &&
+                        document.querySelector('#project-status').getBoundingClientRect().right <= bar.getBoundingClientRect().right;
+                    toggle.click();
+                    return fits;
+                })()`), 'Expanded file row: ' + width + ' ' + code);
+            }
             if (code !== 'ko') assert.equal(info.leftover, null, JSON.stringify([code,info.leftover]));
             assert.deepEqual(await project(),edited);
             if (desktop && width===900) {
