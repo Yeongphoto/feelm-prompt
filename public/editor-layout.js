@@ -2,9 +2,14 @@
 function applyPromptStyle(element, {size, lh, align, margin}) {
     element.style.fontSize = size + 'px';
     element.style.lineHeight = lh;
+    // Put the middle of the first line on the guide even at scrollTop 0.
+    // Keep total height unchanged for projects saved with 540px of top padding.
+    const halfLine = size * lh / 2;
+    element.style.padding = (540 - halfLine) + 'px 0 ' + (1080 + halfLine) + 'px';
     element.style.textAlign = align;
     element.style.width = (100 - 2 * margin) + '%';
     element.style.left = margin + '%';
+    return halfLine;
 }
 
 function promptCaretRect(root, caret) {
@@ -38,6 +43,7 @@ const editorLayout = (() => {
     const scroll = document.querySelector('.editor-scroll-wrapper');
     const expand = document.getElementById('editor-expand');
     const zoom = document.getElementById('editor-zoom');
+    let halfLine = 0;
     // Scale only the viewport. Changing the window or hiding controls must never
     // reflow a script, move the caret, or send a new layout to a mobile viewer.
     const observer = new ResizeObserver(([entry]) => {
@@ -59,14 +65,27 @@ const editorLayout = (() => {
     }
     addEventListener('ui-language', updateLabel);
 
-    function center(rect) {
-        if (!rect?.height) return false;
+    function centeredScroll(rect) {
+        if (!rect?.height) return null;
         const bounds = frame.getBoundingClientRect();
-        if (!bounds.height) return false;
-        scroll.scrollTop += ((rect.top + rect.bottom - bounds.top - bounds.bottom) / 2) * 1080 / bounds.height;
-        return true;
+        if (!bounds.height) return null;
+        const delta = (rect.top + rect.bottom - bounds.top - bounds.bottom) / 2;
+        return Math.max(0, scroll.scrollTop + delta * 1080 / bounds.height);
     }
-    function restyle(style, caret) {
+    function startPosition(caret) {
+        // Measure once in the editor. Popup dimensions can still be zero on their first frame.
+        const top = centeredScroll(promptCaretRect(input, caret)) ?? scroll.scrollTop;
+        return top < 1 ? 0 : -top;
+    }
+    // .prt editorRatio counts from the previous first-line origin. Keep zero at the start.
+    function savedRatio(pos) {
+        return pos < 0 ? (halfLine - pos) / scroll.scrollHeight : 0;
+    }
+    function restyle(style, caret, followingOutput) {
+        if (followingOutput) {
+            halfLine = applyPromptStyle(input, style);
+            return;
+        }
         const bounds = frame.getBoundingClientRect();
         const before = promptCaretRect(input, caret);
         const visible = before && before.bottom >= bounds.top && before.top <= bounds.bottom;
@@ -78,15 +97,18 @@ const editorLayout = (() => {
                 (bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2);
             if (range && input.contains(range.startContainer)) reading = range;
         }
-        applyPromptStyle(input, style);
-        if (visible) center(promptCaretRect(input, caret));
-        else if (reading) center(reading.getClientRects()[0]);
+        halfLine = applyPromptStyle(input, style);
+        if (visible || reading) {
+            const target = visible ? promptCaretRect(input, caret) : reading.getClientRects()[0];
+            scroll.scrollTop = centeredScroll(target) ?? scroll.scrollTop;
+        }
     }
     function restore(caret, ratio) {
-        if (!center(promptCaretRect(input, caret))) scroll.scrollTop = scroll.scrollHeight * ratio;
+        scroll.scrollTop = centeredScroll(promptCaretRect(input, caret))
+            ?? Math.max(0, scroll.scrollHeight * ratio - halfLine);
     }
     function follow(position) {
         if (Number.isFinite(position)) scroll.scrollTop = -position;
     }
-    return { restyle, restore, follow };
+    return { restyle, restore, follow, startPosition, savedRatio };
 })();

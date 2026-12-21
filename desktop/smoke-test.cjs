@@ -18,7 +18,8 @@ async function run({ app, editor, prompts, screen, dialog, mobile, output }) {
         assert.match(await editor.webContents.executeJavaScript('document.title'), /^FEELM PROMPT /);
         const count = Math.min(3, report.displays);
         assert.equal(await editor.webContents.executeJavaScript("!takeRecordingEnabled && !document.getElementById('take-enabled').checked && document.getElementById('take-mode-label').textContent==='OFF'"),true);
-        await editor.webContents.executeJavaScript(`(() => {
+        await require('./editor-smoke.cjs').checkStart(editor, prompts, waitFor, report);
+        const initialMotion = await editor.webContents.executeJavaScript(`(async () => {
             setTakeRecordingEnabled(true);
             localStorage.removeItem('invide.control-room.layout.v1');
             localStorage.removeItem('invide.control-room.layout.v2');
@@ -34,8 +35,13 @@ async function run({ app, editor, prompts, screen, dialog, mobile, output }) {
             document.getElementById('useMon3').checked = ${count >= 2};
             document.getElementById('m3Y').checked = true;
             document.getElementById('m3X').checked = true;
-            startPrompter();
+            await startPrompter();
+            return { pos:playbackClock.position(),
+                tops:childWindows.map(win => parseFloat(win.document.getElementById('tele').style.top)) };
         })()`);
+        assert.ok(initialMotion.pos < -1080);
+        assert.equal(initialMotion.tops.length, count);
+        assert.ok(initialMotion.tops.every(top => Math.abs(top - initialMotion.pos) < 0.1), JSON.stringify(initialMotion));
         await waitFor(() => prompts.size === count);
         await waitFor(async () => {
             const ready = await Promise.all([...prompts.keys()].map(win =>
@@ -58,6 +64,12 @@ async function run({ app, editor, prompts, screen, dialog, mobile, output }) {
             return Math.abs((rect.top + rect.bottom) / 2 - innerHeight / 2);
         })()`);
         await waitFor(async () => (await Promise.all([...prompts.keys()].map(caretDistance))).every(distance => distance < 1));
+        for (const win of prompts.keys()) {
+            const position = await win.webContents.executeJavaScript('({pos,anchor:motion.snapshot().pos})');
+            assert.equal(position.pos, initialMotion.pos);
+            assert.equal(position.anchor, initialMotion.pos);
+        }
+        report.sharedStartBeforeFirstFrame = true;
         await language.outputs(editor,prompts,waitFor,report);
         report.initialCaretCentered = true;
         assert.equal(await editor.webContents.executeJavaScript("getComputedStyle(document.getElementById('caret-target')).fontSize"), '80px');

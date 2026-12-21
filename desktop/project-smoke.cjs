@@ -173,7 +173,7 @@ async function runProjectSmoke({ editor, dialog, output, report }) {
             input.focus();
             window.getSelection().collapse(input.firstChild.firstChild, 2);
             updateEditorRatio();
-            document.querySelector('.editor-scroll-wrapper').scrollTop = 120 * 96 + 48;
+            document.querySelector('.editor-scroll-wrapper').scrollTop = 120 * 96;
         })()`);
         await settle();
         const checkLine = `(() => {

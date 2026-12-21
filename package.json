@@ -2,7 +2,7 @@
   "name": "feelm-prompt",
   "productName": "FEELM PROMPT",
   "private": true,
-  "version": "1.6.23",
+  "version": "1.6.24",
   "description": "FEELM PROMPT for web and Windows",
   "main": "desktop/main.cjs",
   "author": "INVIDE",
@@ -47,12 +47,12 @@
       ],
       "icon": "public/feelm-prompt.png",
       "signExecutable": false,
-      "artifactName": "FEELM-PROMPT-1.6.023-${arch}-Portable.${ext}"
+      "artifactName": "FEELM-PROMPT-1.6.024-${arch}-Portable.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "FEELM-PROMPT-1.6.023-${arch}-Setup.exe",
+      "artifactName": "FEELM-PROMPT-1.6.024-${arch}-Setup.exe",
       "include": "desktop/installer.nsh"
     },
     "publish": [

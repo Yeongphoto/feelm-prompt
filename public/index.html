@@ -6,7 +6,7 @@
 <link rel="icon" type="image/svg+xml" href="feelm-prompt.svg">
 <link rel="stylesheet" href="app-updates.css">
 <link rel="stylesheet" href="mobile-output.css">
-<title>FEELM PROMPT 1.6.023</title>
+<title>FEELM PROMPT 1.6.024</title>
 <style id="script-layout">
     .prompt-text {
         position: relative;
@@ -237,7 +237,7 @@
                 <option lang="es" value="es">Español</option>
             </select>
         </label>
-        <span class="ver">Editor Ver 1.6.023</span>
+        <span class="ver">Editor Ver 1.6.024</span>
     </header>
 
     <div class="editor-card">
@@ -605,8 +605,7 @@ function updateEditorStyle() {
     document.getElementById('sizeVal').textContent = style.size;
     document.getElementById('heightVal').textContent = style.lh;
     document.getElementById('marginVal').textContent = style.margin + '%';
-    if (childWindows.length) applyPromptStyle(document.getElementById('scriptInput'), style);
-    else editorLayout.restyle(style, currentCaret);
+    editorLayout.restyle(style, currentCaret, childWindows.length > 0);
     broadcastCommand('updateStyle', style);
 }
 
@@ -765,22 +764,11 @@ async function startPrompter() {
     startingPrompters = true;
     updateTakeModeControl();
     try {
-    playbackClock.transition(false, playbackState.speed);
-    playbackClock.seek(0);
-    normalizeScriptFonts();
-    updateEditorRatio();
     const config = [
         { use: document.getElementById('useMon1').checked, id: 1, mx: document.getElementById('m1X').checked, my: document.getElementById('m1Y').checked },
         { use: document.getElementById('useMon2').checked, id: 2, mx: document.getElementById('m2X').checked, my: document.getElementById('m2Y').checked },
         { use: document.getElementById('useMon3').checked, id: 3, mx: document.getElementById('m3X').checked, my: document.getElementById('m3Y').checked }
     ];
-
-    const style = promptStyle();
-    const rawContent = document.getElementById('scriptInput').innerHTML;
-    const safeContent = rawContent.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
-    
-    const startRatio = currentEditorRatio;
-    const startCaret = JSON.stringify(currentCaret);
 
     if (!config[0].use) {
         alert(t('감독 컨트롤룸을 사용하려면 MONITOR 1을 켜주세요.'));
@@ -819,6 +807,16 @@ async function startPrompter() {
 
     closePrompters();
     elapsedTimer.reset();
+    normalizeScriptFonts();
+    updateEditorRatio();
+    const style = promptStyle();
+    const rawContent = document.getElementById('scriptInput').innerHTML;
+    const safeContent = rawContent.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+    const startCaret = JSON.stringify(currentCaret);
+    const startMotion = playbackClock.seek(editorLayout.startPosition(currentCaret));
+    editorLayout.follow(startMotion.pos);
+    if (!currentCaret) currentEditorRatio = editorLayout.savedRatio(startMotion.pos);
+
     let isBlocked = false;
     enabled.forEach((mon, index) => {
         const target = screens[index];
@@ -838,7 +836,7 @@ async function startPrompter() {
 <!doctype html>
 <html lang="ko">
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.023</title>
+    <title>VI MONITOR ${mon.id} — 1.6.024</title>
     <style>
         ${document.getElementById('script-layout').textContent}
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
@@ -849,7 +847,7 @@ async function startPrompter() {
             position: absolute; top: 0; left: 0; width: 1920px; height: 1080px;
             transform: scaleX(${mon.mx ? -1 : 1}) scaleY(${mon.my ? -1 : 1});
         }
-        #tele { position:absolute; top:0; }
+        #tele { position:absolute; }
         #guide { position:absolute; top:540px; left:0; width:100%; height:2px; background:rgba(0,229,255,0.4); z-index:100; pointer-events:none; }
         #fullscreen-button { position:fixed; top:68px; right:12px; z-index:101; padding:8px 12px; background:#222; color:white; border:1px solid #666; cursor:pointer; }
         #prompt-close { position:fixed; top:4px; right:26px; z-index:104; width:28px; height:28px; display:flex; align-items:center; justify-content:center; padding:0; border:0; background:transparent; color:#9aa4ae; cursor:pointer; }
@@ -868,7 +866,7 @@ async function startPrompter() {
     <div id="stage">
     <div class="flip-container">
         <div id="guide"></div>
-        <div id="tele" lang="" class="prompt-text">${safeContent}</div>
+        <div id="tele" lang="" class="prompt-text" style="top:${startMotion.pos}px" hidden>${safeContent}</div>
     </div>
     </div>
     <button id="fullscreen-button" type="button">전체화면 (모든 창)</button>
@@ -880,6 +878,7 @@ async function startPrompter() {
         const stage = document.getElementById("stage");
         function fitStage() {
             const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
+            if (!(scale > 0)) return;
             stage.style.left = (innerWidth - 1920 * scale) / 2 + "px";
             stage.style.top = (innerHeight - 1080 * scale) / 2 + "px";
             stage.style.transform = "scale(" + scale + ")";
@@ -922,15 +921,17 @@ async function startPrompter() {
             document.getElementById("fullscreen-button").hidden = true;
         }
 
-        let speed = ${playbackState.speed}; let playing = false; let pos = 0;
         const takeEnabled = ${takeRecordingEnabled};
         const createPlaybackClock = ${createPlaybackClock.toString()};
         const motion = createPlaybackClock();
+        motion.update(${JSON.stringify(startMotion)});
+        let {speed, playing, pos} = motion.snapshot();
         const isPositionLeader = ${mon.id === config.find(item=>item.use)?.id};
         const el = document.getElementById("tele");
         const applyPromptStyle = ${applyPromptStyle.toString()};
         const promptCaretRect = ${promptCaretRect.toString()};
         applyPromptStyle(el, ${JSON.stringify(style)});
+        el.hidden = false;
         let caretAnchor = ${startCaret};
         function alignCaret(caret) {
             const rect = promptCaretRect(el, caret);
@@ -1181,27 +1182,12 @@ async function startPrompter() {
             });
         }, {passive:false});
 
-        requestAnimationFrame(() => {
-            if (caretAnchor) alignCaret(caretAnchor);
-            else if (${startRatio} > 0) {
-                pos = -(el.offsetHeight * ${startRatio});
-                el.style.top = pos + "px";
-                motion.seek(pos, false); syncToMain(true);
-            }
-            syncToMain(true);
-        });
-
         let lastScrollSync = 0;
         function syncToMain(seek = false, force = false) {
             const now = performance.timeOrigin + performance.now();
-            if (window.opener && (seek || (isPositionLeader && (force || now-lastScrollSync>=100)))) {
+            if (window.opener && isPositionLeader && (seek || force || now-lastScrollSync>=100)) {
                 lastScrollSync = now;
-                const scrollableHeight = el.offsetHeight;
-                let ratio = 0;
-                if (scrollableHeight > 0) {
-                    ratio = Math.abs(pos) / scrollableHeight;
-                }
-                window.opener.postMessage({ cmd: 'syncScroll', ratio, seek:seek && isPositionLeader, pos, at:now }, "*");
+                window.opener.postMessage({ cmd: 'syncScroll', seek, pos, at:now }, "*");
             }
         }
 
@@ -1554,8 +1540,8 @@ window.addEventListener("message", (e) => {
             }
             const input = document.getElementById('scriptInput');
             if (document.activeElement !== input || !document.hasFocus()) {
+                currentEditorRatio = editorLayout.savedRatio(e.data.pos);
                 editorLayout.follow(e.data.pos);
-                currentEditorRatio = e.data.ratio; 
             }
         } else {
             if (['spaceToggle','toggle','speedUp','speedDown','setPlaying'].includes(e.data.cmd)) requestPlaybackCommand(e.data.cmd,e.data.val,e.data.at);

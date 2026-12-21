@@ -65,3 +65,57 @@ module.exports = async function checkEditor({editor, director, waitFor, report})
     assert.equal(await output("document.getElementById('caret-target').textContent"), 'Cursor target');
     report.editorCaretOnlyMessages = true;
 };
+
+module.exports.checkStart = async function checkStart(editor, prompts, waitFor, report) {
+    const edit = code => editor.webContents.executeJavaScript(code);
+    const original = await edit('projectFiles.buildProject()');
+    for (const [size, lh, scroll] of [[80, 1.2, 0], [112, 1.4, 0], [80, 1.2, 317]]) {
+        const initial = await edit(`(async () => {
+            const input = document.getElementById('scriptInput');
+            const viewport = document.querySelector('.editor-scroll-wrapper');
+            const project = projectFiles.buildProject();
+            project.script.html = '<div>시작 위치 확인</div>'.repeat(20);
+            project.settings.size = ${size};
+            project.settings.lineHeight = ${lh};
+            project.settings.monitors.forEach(m => m.enabled = m.id === 1);
+            project.view = {caret:${scroll ? 'null' : '{path:[0,0],offset:1}'}, editorRatio:0};
+            projectFiles.applyProject(project);
+            viewport.scrollTop = ${scroll};
+            const bounds = document.querySelector('.editor-frame').getBoundingClientRect();
+            const line = input.firstChild.getBoundingClientRect();
+            const offset = (line.top + line.bottom - bounds.top - bounds.bottom) * 540 / bounds.height;
+            const before = viewport.scrollTop;
+            await startPrompter();
+            return {before, offset, top:parseFloat(childWindows[0].document.getElementById('tele').style.top)};
+        })()`);
+        assert.ok(Math.abs(initial.offset + scroll) < 1, JSON.stringify(initial));
+        assert.ok(Math.abs(initial.top + initial.before) < 0.1);
+        await waitFor(() => prompts.size === 1 && [...prompts.keys()][0].promptReady);
+        const output = code => [...prompts.keys()][0].webContents.executeJavaScript(code);
+        const stable = await output(`(async () => {
+            const originalWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+            try {
+                Object.defineProperty(window,'innerWidth',{configurable:true,value:0});
+                fitStage();
+                if (!stage.getBoundingClientRect().width) throw Error('Output scale collapsed at startup');
+            } finally {
+                Object.defineProperty(window,'innerWidth',originalWidth);
+                fitStage();
+            }
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const box = stage.getBoundingClientRect();
+            const line = el.firstChild.getBoundingClientRect();
+            return {pos, offset:(line.top + line.bottom - box.top - box.bottom) * 540 / box.height};
+        })()`);
+        assert.ok(Math.abs(stable.offset + scroll) < 1, JSON.stringify(stable));
+        assert.ok(Math.abs(stable.pos - initial.top) < 0.1);
+        assert.equal(await edit("document.querySelector('.editor-scroll-wrapper').scrollTop"), initial.before);
+        await output("document.getElementById('playbackToggle').click()");
+        await waitFor(() => output('playing'));
+        assert.equal(await output('motion.snapshot().pos'), stable.pos);
+        await edit('closePrompters()');
+        await waitFor(() => prompts.size === 0);
+    }
+    await edit(`projectFiles.applyProject(${JSON.stringify(original)})`);
+    report.firstLineAndScrolledStartStable = true;
+};
