@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { orderDisplays, promptWindowOptions } = require('./display-layout.cjs');
 const { createProjectStore } = require('./project-store.cjs');
+const { edition } = require('./edition.cjs');
 
 const ui = require('../public/ui-language.js');
 const { t } = ui;
@@ -14,9 +15,11 @@ const prompts = new Map();
 const smokeOutput = process.argv.find(arg => arg.startsWith('--smoke-test='))?.slice('--smoke-test='.length);
 // Keep the profile used by earlier releases so Chromium can reopen saved Takes and panel layouts.
 const userDataPath = smokeOutput ? path.join(path.dirname(smokeOutput), 'smoke-profile')
-    : path.join(app.getPath('appData'), 'invide-teleprompter-hosting');
+    : path.join(app.getPath('appData'), edition.profile);
 fs.mkdirSync(userDataPath, { recursive: true });
 app.setPath('userData', userDataPath);
+app.setPath('sessionData', userDataPath);
+if (process.platform === 'win32') app.setAppUserModelId(edition.appId);
 const projectStore = createProjectStore({ dialog, t, parent: () => editor });
 const mobile = require('./mobile-output.cjs').createMobileOutput({
     getLanguage: () => ui.language,
@@ -48,7 +51,7 @@ function createEditor() {
     editor = new BrowserWindow({
         width: 1440, height: 960, minWidth: 900, minHeight: 600,
         show: !smokeOutput,
-        icon: path.join(__dirname, '..', 'public', 'feelm-prompt.png'),
+        icon: path.join(__dirname, '..', 'public', edition.name + '.png'),
         backgroundColor: '#09090b',
         webPreferences: {
             preload: path.join(__dirname, 'preload.cjs'),
@@ -111,9 +114,10 @@ function createEditor() {
     if (!smokeOutput) loaded.then(() => {
         if (updates) return;
         const installed = app.isPackaged && process.platform === 'win32'
-            && fs.existsSync(path.join(process.resourcesPath, 'invide-installed'));
+            && fs.existsSync(path.join(process.resourcesPath, edition.marker));
         updates = require('./updates.cjs').createUpdates({
             enabled: installed,
+            beta: edition.beta,
             updater: installed ? require('electron-updater').autoUpdater : null,
             notify: state => { if (editor && !editor.isDestroyed()) editor.webContents.send('teleprompter:update-state', state); },
             canInstall: async () => {

@@ -7,7 +7,6 @@
     const apply = dialog.querySelector('[data-apply]'), check = dialog.querySelector('[data-action]');
     const current = document.querySelector('.ver').textContent.replace('Editor Ver ', '');
     let localNotes = null, announced = '', notesSignature = '';
-    const display = version => version?.split('.').map((part, index) => index === 2 ? part.padStart(3, '0') : part).join('.');
     function appendText(text, tag = 'p', parent = document.getElementById('update-notes')) {
         const node = document.createElement(tag); node.textContent = text; parent.append(node);
     }
@@ -24,7 +23,7 @@
     function render(state, announce = true) {
         latest = state;
         if (state.currentNotes) localNotes = state.currentNotes;
-        const version = display(state.version), newer = version && version !== current;
+        const version = promptDisplayVersion(state.version), newer = version && version !== current;
         const labels = { idle:t('업데이트 자동 확인'), disabled:t('이번 버전 안내'), checking:t('업데이트 확인 중…'), current:t('최신 버전'),
             downloading:t('업데이트 {0}%', Math.round(state.percent || 0)), ready:t('{0} 업데이트 준비됨', version), error:t('업데이트 확인 실패') };
         label.textContent = labels[state.phase] || '';

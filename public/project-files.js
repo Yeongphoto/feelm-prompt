@@ -86,7 +86,8 @@
         statusLabel.dataset.state = dirty ? 'dirty' : 'saved';
         statusLabel.textContent = t(downloadSignature !== null && currentSignature === downloadSignature
             ? '다운로드 요청됨 · 파일 확인' : dirty ? '저장하지 않은 변경사항' : savedSignature === null ? '저장 전' : '저장됨');
-        document.title = 'FEELM PROMPT ' + document.querySelector('.ver').textContent.replace('Editor Ver ', '') + ' — ' + name + (dirty ? ' *' : '');
+        const product = document.documentElement.dataset.edition === 'beta' ? 'FEELM PROMPT BETA' : 'FEELM PROMPT';
+        document.title = product + ' ' + document.querySelector('.ver').textContent.replace('Editor Ver ', '') + ' — ' + name + (dirty ? ' *' : '');
     }
     let busyLabel = '';
     addEventListener('ui-language', () => {

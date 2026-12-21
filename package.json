@@ -1,8 +1,8 @@
 {
-  "name": "feelm-prompt",
-  "productName": "FEELM PROMPT",
+  "name": "feelm-prompt-beta",
+  "productName": "FEELM PROMPT BETA",
   "private": true,
-  "version": "1.6.24",
+  "version": "1.6.25-beta.1",
   "description": "FEELM PROMPT for web and Windows",
   "main": "desktop/main.cjs",
   "author": "INVIDE",
@@ -21,17 +21,18 @@
     "preview": "firebase hosting:channel:deploy preview",
     "version:sync": "node scripts/sync-version.cjs",
     "prebuild:desktop": "npm run version:sync && node scripts/check-release-notes.cjs && npm run pdf:prepare",
-    "predeploy": "npm run version:sync && npm run pdf:prepare",
+    "predeploy": "node -e \"if(require('./desktop/edition.cjs').edition.beta) throw Error('Production hosting requires the stable build')\" && npm run version:sync && npm run pdf:prepare",
     "test": "node --test test/*.test.cjs",
     "release:github": "node scripts/github-release.cjs",
+    "release:beta": "node scripts/github-release.cjs --beta",
     "pdf:prepare": "node scripts/prepare-pdf.cjs",
     "predev": "npm run pdf:prepare",
     "prepreview": "npm run pdf:prepare"
   },
   "build": {
-    "appId": "com.invide.teleprompter",
+    "appId": "com.invide.teleprompter.beta",
     "directories": {
-      "output": "release"
+      "output": "release/1.6.025-beta.1"
     },
     "files": [
       "desktop/**/*.cjs",
@@ -45,22 +46,23 @@
         "nsis",
         "zip"
       ],
-      "icon": "public/feelm-prompt.png",
+      "icon": "public/feelm-prompt-beta.png",
       "signExecutable": false,
-      "artifactName": "FEELM-PROMPT-1.6.024-${arch}-Portable.${ext}"
+      "artifactName": "FEELM-PROMPT-BETA-1.6.025-beta.1-${arch}-Portable.${ext}"
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "artifactName": "FEELM-PROMPT-1.6.024-${arch}-Setup.exe",
-      "include": "desktop/installer.nsh"
+      "allowToChangeInstallationDirectory": false,
+      "artifactName": "FEELM-PROMPT-BETA-1.6.025-beta.1-${arch}-Setup.exe",
+      "include": "desktop/installer-beta.nsh"
     },
     "publish": [
       {
         "provider": "github",
         "owner": "Yeongphoto",
         "repo": "feelm-prompt",
-        "releaseType": "release"
+        "releaseType": "prerelease",
+        "channel": "beta"
       }
     ]
   },
@@ -78,6 +80,7 @@
     "electron-updater": "^6.8.9",
     "jsqr": "1.4.0",
     "qrcode": "1.5.4",
+    "semver": "7.8.5",
     "ws": "8.23.2"
   },
   "repository": {

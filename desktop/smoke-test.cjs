@@ -12,7 +12,10 @@ async function waitFor(predicate) {
 async function run({ app, editor, prompts, screen, dialog, mobile, output }) {
     const report = { ok: false, displays: screen.getAllDisplays().length };
     try {
-        assert.equal(app.getName(), 'FEELM PROMPT');
+        const {edition} = require('./edition.cjs');
+        assert.equal(app.getName(), edition.productName);
+        assert.equal(app.getPath('userData'), app.getPath('sessionData'));
+        assert.equal(await editor.webContents.executeJavaScript('document.documentElement.dataset.edition'), edition.beta ? 'beta' : 'stable');
         const language = require('./language-smoke.cjs');
         await language.editorCheck(editor,output,report);
         assert.match(await editor.webContents.executeJavaScript('document.title'), /^FEELM PROMPT /);

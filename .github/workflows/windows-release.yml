@@ -25,7 +25,7 @@ jobs:
         id: build_assets
         shell: pwsh
         run: |
-          $version = node -p "require('./package.json').version.split('.').map((p,i)=>i===2?p.padStart(3,'0'):p).join('.')"
+          $version = node -p "require('./desktop/edition.cjs').edition.display"
           npm run build:desktop -- --config.directories.output="release/$version"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "display_version=$version" >> $env:GITHUB_OUTPUT
@@ -37,6 +37,7 @@ jobs:
             release/*/*-Setup.exe.blockmap
             release/*/*-Portable.zip
             release/*/latest.yml
+            release/*/beta.yml
   draft:
     if: ${{ inputs.prepare_release && github.repository == 'Yeongphoto/feelm-prompt' && github.ref == 'refs/heads/main' }}
     needs: build

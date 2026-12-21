@@ -1,12 +1,14 @@
-# FEELM PROMPT
+# FEELM PROMPT BETA
+
+This is the **beta** branch. [Stable version](https://github.com/Yeongphoto/feelm-prompt/tree/main) · [Beta source ZIP](https://github.com/Yeongphoto/feelm-prompt/archive/refs/heads/beta.zip) · [Releases including pre-releases](https://github.com/Yeongphoto/feelm-prompt/releases) · [한국어 안내](#한국어-안내)
+
+이곳은 새 기능을 먼저 시험하는 **베타 브랜치**입니다. 보라색 FP 아이콘과 편집기 상단의 **BETA** 표시를 확인하세요. [정식판으로 이동](https://github.com/Yeongphoto/feelm-prompt/tree/main)
 
 Put your script on a teleprompter, a second monitor, or a tablet and control playback from your PC.
 
 **Interface languages** · 한국어 · English · 日本語 · 简体中文 · Español
 
-[Open the web editor](https://invide-teleprompter.web.app/) · [Windows x64 Setup](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.24/FEELM-PROMPT-1.6.024-x64-Setup.exe) · [Portable ZIP](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.24/FEELM-PROMPT-1.6.024-x64-Portable.zip) · [1.6.024 release notes](https://github.com/Yeongphoto/feelm-prompt/releases/tag/v1.6.24)
-
-[Get the source](https://github.com/Yeongphoto/feelm-prompt/archive/refs/heads/main.zip) · [한국어 안내](#한국어-안내) · [MIT license](LICENSE)
+[Stable web editor](https://invide-teleprompter.web.app/) · [MIT license](LICENSE)
 
 ### Try FEELM PROMPT BETA
 
@@ -16,7 +18,7 @@ Look for **FEELM PROMPT BETA** marked **Pre-release** in [Releases](https://gith
 
 ## Quick start
 
-1. Open the **web editor** in Chrome or Edge, or run the **Windows x64 Setup** installer. For **Portable**, extract the entire ZIP and open `FEELM PROMPT.exe`.
+1. Run **BETA Setup** or [run the beta from source](#run-from-source). For **Portable**, extract the entire beta ZIP and open `FEELM PROMPT BETA.exe`.
 2. Choose **Language** next to the globe at the top of the editor. The web editor and Windows app each remember your choice. The controls and connected displays change language while your script stays as written.
 3. Replace the sample script with your text. Keep **MONITOR 1** on for the director controls. You can use up to three displays and set horizontal or vertical mirroring separately on **MONITOR 2** and **MONITOR 3**.
 4. Click **START**. On the web, allow pop-ups and window management when prompted. In the output window, press **Space** to play or pause, **← / →** to adjust speed, **↑ / ↓** to move one line, and **Esc** to close the outputs.
@@ -38,7 +40,7 @@ Install [Node.js](https://nodejs.org/) 22.12 or newer. Extract the source ZIP, o
 
 FEELM PROMPT는 웹과 Windows에서 사용할 수 있는 오픈소스 프롬프터입니다. [MIT 라이선스](LICENSE)
 
-[웹 편집기 열기](https://invide-teleprompter.web.app/) · [Windows x64 설치판](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.24/FEELM-PROMPT-1.6.024-x64-Setup.exe) · [포터블 ZIP](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.24/FEELM-PROMPT-1.6.024-x64-Portable.zip) · [1.6.024 릴리스 안내](https://github.com/Yeongphoto/feelm-prompt/releases/tag/v1.6.24)
+[베타 소스 ZIP](https://github.com/Yeongphoto/feelm-prompt/archive/refs/heads/beta.zip) · [정식 웹 편집기](https://invide-teleprompter.web.app/) · [정식 Windows 앱](https://github.com/Yeongphoto/feelm-prompt/releases/latest)
 
 ### 베타 버전 먼저 써보기
 
@@ -50,7 +52,7 @@ FEELM PROMPT는 웹과 Windows에서 사용할 수 있는 오픈소스 프롬프
 
 **1.6.022**부터 웹과 Windows 앱에서 상단 지구본 옆 **언어** 메뉴로 한국어, English, 日本語, 简体中文, Español을 선택할 수 있습니다. 처음에는 기기 언어를 사용하며 지원하지 않는 언어인 경우 영어로 시작합니다. 선택한 언어는 웹과 앱에 각각 저장되며 대본과 프로젝트 파일에는 영향을 주지 않습니다.
 
-설치판은 Setup 파일을 실행하고 안내에 따라 설치하세요. 포터블은 ZIP 전체를 풀고 `FEELM PROMPT.exe`를 실행하세요.
+포터블은 베타 ZIP 전체를 별도 폴더에 풀고 `FEELM PROMPT BETA.exe`를 실행하세요. 소스에서 먼저 실행하려면 Node.js 22.12 이상을 설치하고 베타 소스 폴더에서 `npm ci` 후 `npm run desktop`을 실행하세요. 소스 실행과 포터블은 자동 업데이트를 받지 않습니다.
 
 **모바일 보조 화면**을 사용하려면 Windows 앱 오른쪽 MONITOR 3 아래에서 **모바일 연결 → QR 만들기**를 누르고 같은 네트워크에 연결된 휴대폰이나 태블릿으로 스캔하세요. PC에서 **완료 → START**를 누르면 대본이 표시됩니다. 연결은 암호화되지 않으므로 신뢰하는 개인 네트워크에서만 사용하세요. [연결 및 사용 안내](Docs/모바일_보조화면.md)
 
@@ -81,7 +83,7 @@ FEELM PROMPT는 웹과 Windows에서 사용할 수 있는 오픈소스 프롬프
 
 상단 **업데이트 안내**에서 이번 버전의 변경 내용을 확인할 수 있습니다(1.6.003). 새 버전의 설명·다운로드 진행률·재시작 적용도 같은 창에서 제공합니다.
 
-1.6.015부터 **Setup으로 설치한 앱**은 이 저장소의 새 버전을 자동으로 확인하고 다운로드합니다. 1.6.014 이하의 설치판을 사용한다면 [최신 릴리스](https://github.com/Yeongphoto/feelm-prompt/releases/latest)에서 Setup을 내려받아 한 번 수동으로 설치하세요. 자동 다운로드가 끝나면 프로젝트를 저장하고 출력창을 닫은 뒤 상단의 ‘재시작하여 업데이트’를 누르세요. 포터블은 새 ZIP을 내려받아 수동으로 교체하세요. [릴리스·관리 절차](Docs/GitHub_자동업데이트.md) · [이전 버전 아카이브](https://github.com/Yeongphoto/invide-teleprompter-releases/releases)
+**BETA Setup**으로 설치하면 새 베타 버전만 자동으로 확인하고 다운로드합니다. 자동 다운로드가 끝나면 프로젝트를 저장하고 출력창을 닫은 뒤 상단의 ‘재시작하여 업데이트’를 누르세요. 정식판으로 돌아가려면 기존 정식 앱을 실행하세요. [릴리스·관리 절차](Docs/GitHub_자동업데이트.md)
 
 ## 제작 기획
 

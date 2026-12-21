@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-edition="beta">
 <head>
 <meta charset="UTF-8">
 <script src="ui-language.js"></script>
-<link rel="icon" type="image/svg+xml" href="feelm-prompt.svg">
+<link rel="icon" type="image/svg+xml" href="feelm-prompt-beta.svg">
 <link rel="stylesheet" href="app-updates.css">
 <link rel="stylesheet" href="mobile-output.css">
-<title>FEELM PROMPT 1.6.024</title>
+<title>FEELM PROMPT BETA 1.6.025-beta.1</title>
 <style id="script-layout">
     .prompt-text {
         position: relative;
@@ -81,6 +81,11 @@
     /* 타이틀 네온 글로우 효과 */
     header h1 { margin: 0; font-size: 22px; color: var(--accent-color); text-shadow: 0 2px 10px rgba(0, 229, 255, 0.2); }
     .ver { font-size: 12px; color: var(--text-dim); }
+    [data-edition="beta"] header h1 { display:flex; align-items:center; gap:5px; }
+    [data-edition="beta"] header h1::after {
+        content:"BETA"; margin-left:4px; color:#201235; background:#cfb1ff; border-radius:4px;
+        font:700 10px/18px "Segoe UI",sans-serif; letter-spacing:1px; padding:0 6px; text-shadow:none;
+    }
     /* 글래스모피즘(유리 질감) 카드 효과 */
     .editor-card {
         background: var(--card-bg);
@@ -237,7 +242,7 @@
                 <option lang="es" value="es">Español</option>
             </select>
         </label>
-        <span class="ver">Editor Ver 1.6.024</span>
+        <span class="ver">Editor Ver 1.6.025-beta.1</span>
     </header>
 
     <div class="editor-card">
@@ -836,7 +841,7 @@ async function startPrompter() {
 <!doctype html>
 <html lang="ko">
 <head>
-    <title>VI MONITOR ${mon.id} — 1.6.024</title>
+    <title>VI MONITOR ${mon.id} — 1.6.025-beta.1</title>
     <style>
         ${document.getElementById('script-layout').textContent}
         body { margin:0; background:black; color:white; overflow:hidden; font-family:"Malgun Gothic", sans-serif; }
@@ -1557,7 +1562,7 @@ window.addEventListener("message", (e) => {
 <dialog id="mobile-dialog" aria-labelledby="mobile-title">
     <div class="update-head">
         <div>
-            <p class="update-eyebrow">FEELM PROMPT</p>
+            <p class="update-eyebrow">FEELM PROMPT BETA</p>
             <h2 id="mobile-title">모바일 화면 연결</h2>
         </div>
         <button type="button" class="update-close" id="mobile-close" aria-label="닫기">
@@ -1601,7 +1606,7 @@ window.addEventListener("message", (e) => {
 <dialog id="update-dialog" aria-labelledby="update-title">
     <div class="update-head">
         <div class="update-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></div>
-        <div><p class="update-eyebrow">FEELM PROMPT</p><h2 id="update-title">업데이트 안내</h2></div>
+        <div><p class="update-eyebrow">FEELM PROMPT BETA</p><h2 id="update-title">업데이트 안내</h2></div>
         <button class="update-close" type="button" aria-label="업데이트 안내 닫기" data-dismiss><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </div>
     <div class="update-body">
@@ -1614,6 +1619,7 @@ window.addEventListener("message", (e) => {
     <div class="update-footer"><button type="button" data-dismiss>작업 계속하기</button><button type="button" data-action>새 버전 확인</button><button type="button" data-apply hidden>재시작하여 업데이트</button></div>
 </dialog>
 <script>PromptUI.bind(document.getElementById('update-dialog'));</script>
+<script src="version.js"></script>
 <script src="app-updates.js"></script>
 </body>
 </html>

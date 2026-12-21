@@ -3,7 +3,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const root = path.join(__dirname, '..');
-const output = path.join(root, 'release', 'desktop-smoke.json');
+const { edition } = require('./edition.cjs');
+const output = path.join(root, 'release', edition.display, 'verification', 'desktop-smoke.json');
 fs.mkdirSync(path.dirname(output), { recursive: true });
 fs.writeFileSync(output, JSON.stringify({ ok: false, pending: true }));
 console.log('Native display check: test windows will briefly appear and close automatically.');

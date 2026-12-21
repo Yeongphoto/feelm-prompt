@@ -1,11 +1,12 @@
-function createUpdates({ updater, enabled, notify = () => {}, canInstall = async () => true }) {
+function createUpdates({ updater, enabled, beta = false, findBeta, notify = () => {}, canInstall = async () => true }) {
     let state = { phase: enabled ? 'idle' : 'disabled', version: '', percent: 0 };
     let checking = false;
     function publish(patch) { state = { ...state, ...patch }; notify(state); return { ...state }; }
+    const prepareBeta = enabled && beta && require('./beta-updates.cjs').configureBeta(updater, findBeta);
     if (enabled) {
         updater.autoDownload = true;
         updater.autoInstallOnAppQuit = false;
-        updater.allowPrerelease = false;
+        updater.allowPrerelease = beta;
         updater.allowDowngrade = false;
         updater.on('checking-for-update', () => publish({ phase: 'checking', message: '' }));
         updater.on('update-available', info => publish({ phase: 'downloading', version: info.version, percent: 0,
@@ -19,7 +20,15 @@ function createUpdates({ updater, enabled, notify = () => {}, canInstall = async
     async function check() {
         if (!enabled || checking || ['downloading', 'ready'].includes(state.phase)) return { ...state };
         checking = true;
-        try { await updater.checkForUpdates(); }
+        try {
+            if (prepareBeta) {
+                publish({ phase: 'checking', message: '' });
+                if (!await prepareBeta()) return publish({ phase: 'current', message: '' });
+            }
+            const result = await updater.checkForUpdates();
+            // Download failures are reported through the updater's error event.
+            result?.downloadPromise?.catch(() => {});
+        }
         catch { publish({ phase: 'error', message: '업데이트를 확인하지 못했습니다. 잠시 후 다시 확인하세요.' }); }
         finally { checking = false; }
         return { ...state };

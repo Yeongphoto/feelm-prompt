@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 32 32">
+  <title>FEELM PROMPT BETA</title>
+  <rect x="1" y="1" width="30" height="30" rx="7" fill="#7138d8"/>
+  <path fill="#fff" fill-rule="evenodd" d="M7 8h8v3h-5v3h4v3h-4v7H7Z M17 8H23L26 11V15L23 18H20V24H17Z M20 11H22L23 12V14L22 15H20Z"/>
+</svg>
