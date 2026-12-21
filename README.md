@@ -4,9 +4,15 @@ Put your script on a teleprompter, a second monitor, or a tablet and control pla
 
 **Interface languages** · 한국어 · English · 日本語 · 简体中文 · Español
 
-[Open the web editor](https://invide-teleprompter.web.app/) · [Windows x64 Setup](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.23/FEELM-PROMPT-1.6.023-x64-Setup.exe) · [Portable ZIP](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.23/FEELM-PROMPT-1.6.023-x64-Portable.zip) · [1.6.023 release notes](https://github.com/Yeongphoto/feelm-prompt/releases/tag/v1.6.23)
+[Open the web editor](https://invide-teleprompter.web.app/) · [Windows x64 Setup](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.24/FEELM-PROMPT-1.6.024-x64-Setup.exe) · [Portable ZIP](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.24/FEELM-PROMPT-1.6.024-x64-Portable.zip) · [1.6.024 release notes](https://github.com/Yeongphoto/feelm-prompt/releases/tag/v1.6.24)
 
 [Get the source](https://github.com/Yeongphoto/feelm-prompt/archive/refs/heads/main.zip) · [한국어 안내](#한국어-안내) · [MIT license](LICENSE)
+
+### Try FEELM PROMPT BETA
+
+Use the [stable release](https://github.com/Yeongphoto/feelm-prompt/releases/latest) for live work. [`beta`](https://github.com/Yeongphoto/feelm-prompt/tree/beta) is the development branch for a separate Windows app. You can keep both editions installed. Each has its own settings, local Take history and updates.
+
+Look for **FEELM PROMPT BETA** marked **Pre-release** in [Releases](https://github.com/Yeongphoto/feelm-prompt/releases). If none is listed, the beta is available from source only. Choose the **BETA Setup** for automatic beta updates. The portable ZIP requires manual replacement. Use **Save As** to test a copy of a `.prt` project. Saving to the original still changes that file in both editions.
 
 ## Quick start
 
@@ -32,7 +38,15 @@ Install [Node.js](https://nodejs.org/) 22.12 or newer. Extract the source ZIP, o
 
 FEELM PROMPT는 웹과 Windows에서 사용할 수 있는 오픈소스 프롬프터입니다. [MIT 라이선스](LICENSE)
 
-[웹 편집기 열기](https://invide-teleprompter.web.app/) · [Windows x64 설치판](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.23/FEELM-PROMPT-1.6.023-x64-Setup.exe) · [포터블 ZIP](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.23/FEELM-PROMPT-1.6.023-x64-Portable.zip) · [1.6.023 릴리스 안내](https://github.com/Yeongphoto/feelm-prompt/releases/tag/v1.6.23)
+[웹 편집기 열기](https://invide-teleprompter.web.app/) · [Windows x64 설치판](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.24/FEELM-PROMPT-1.6.024-x64-Setup.exe) · [포터블 ZIP](https://github.com/Yeongphoto/feelm-prompt/releases/download/v1.6.24/FEELM-PROMPT-1.6.024-x64-Portable.zip) · [1.6.024 릴리스 안내](https://github.com/Yeongphoto/feelm-prompt/releases/tag/v1.6.24)
+
+### 베타 버전 먼저 써보기
+
+실제 녹화와 강의에는 [최신 정식판](https://github.com/Yeongphoto/feelm-prompt/releases/latest)을 권장합니다. [`beta` 브랜치](https://github.com/Yeongphoto/feelm-prompt/tree/beta)에서 개발하는 **FEELM PROMPT BETA**는 정식판과 함께 설치할 수 있는 별도 Windows 앱입니다. 설정과 기기에 자동 저장된 Take 기록은 각각 관리합니다.
+
+1. [릴리즈 목록](https://github.com/Yeongphoto/feelm-prompt/releases)에서 **Pre-release** 표시가 있는 **FEELM PROMPT BETA**를 찾으세요. 표시된 베타가 없다면 아직 소스로만 제공하는 단계입니다.
+2. 베타 자동 업데이트를 받으려면 **BETA Setup**을 설치하세요. 정식판은 계속 정식 업데이트만 받습니다. 포터블은 ZIP을 직접 교체하세요.
+3. 두 앱 모두 같은 `.prt` 파일을 엽니다. 원본에 저장하면 두 앱에서 열어 보는 파일이 함께 바뀌므로 테스트 전에 **다른 이름으로 저장**으로 사본을 만드세요. 테스트를 마치면 기존 정식판을 바로 실행할 수 있습니다.
 
 **1.6.022**부터 웹과 Windows 앱에서 상단 지구본 옆 **언어** 메뉴로 한국어, English, 日本語, 简体中文, Español을 선택할 수 있습니다. 처음에는 기기 언어를 사용하며 지원하지 않는 언어인 경우 영어로 시작합니다. 선택한 언어는 웹과 앱에 각각 저장되며 대본과 프로젝트 파일에는 영향을 주지 않습니다.
 
